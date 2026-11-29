@@ -118,7 +118,7 @@
         <label style="margin-top:0">Printer</label>
         <select id="pPrinter"></select>
         <label>File(s)</label>
-        <div id="pFiles"></div>
+        <div id="pList"></div>
         <button class="btn" style="margin-top:8px;width:100%" onclick="pickFiles()">📎 File chuno (PDF, photo, Word, Excel...)</button>
         <input type="file" id="pInput" multiple style="display:none">
         <div class="grid2">
@@ -139,6 +139,8 @@
         <button class="btn g" style="width:100%" onclick="A.openPrintSettings()">⚙️ Print service chalu karo</button>
         <div class="mute" style="margin-top:8px">Khulne wali screen me <b>MeraPrint (PC ke printer)</b> → <b>ON</b>. Bas ek baar.<br>Samsung: Settings → Connections → More connection settings → Printing → MeraPrint → ON.</div>
         <button class="btn" style="width:100%;margin-top:10px" onclick="A.testPrint && A.testPrint()">🧪 Phone ke Print se test karo</button>
+        <button class="btn" style="width:100%;margin-top:8px" onclick="runDiag()">🔍 Print service jaancho</button>
+        <pre id="diagOut" style="display:none;white-space:pre-wrap;background:#0f172a;color:#cbd5e1;padding:10px;border-radius:10px;font-size:12px;margin-top:8px"></pre>
         <div class="mute" style="margin-top:6px">Print screen me upar printer wale dabbe ko dabao → <b>All printers / Sabhi printer</b> → yahan <b>(MeraPrint - …)</b> wale printer dikhne chahiye.</div>
       </div>
       <div class="card" id="pcClientCard" style="display:none">
@@ -161,9 +163,16 @@
         <button class="btn p w" id="sBtn" onclick="doScan()">📠 Scan karo</button>
         <div id="sMsg" class="mute" style="margin-top:10px"></div>
         <img id="scanImg" alt="scan">
-        <div id="sActs" style="display:none" class="grid2">
-          <button class="btn g w" onclick="saveScan()">💾 Save karo</button>
-          <button class="btn w" onclick="doScan()">🔁 Agla page</button>
+        <div id="sActs" style="display:none">
+          <div class="mute" id="sPages" style="margin:8px 0 6px;text-align:center"></div>
+          <div class="grid2">
+            <button class="btn g w" onclick="saveScanPdf()">📄 PDF me save</button>
+            <button class="btn w" onclick="saveScan()">🖼️ JPEG me save</button>
+          </div>
+          <div class="grid2" style="margin-top:8px">
+            <button class="btn w" onclick="doScan()">➕ Agla page (PDF me judega)</button>
+            <button class="btn w" onclick="newScanSet()">🗑️ Naya shuru</button>
+          </div>
         </div>
       </div>
     </div>
@@ -209,6 +218,7 @@
       </div>
     </div>
   </section>
+  <div id="appVer" class="mute" style="text-align:center"></div>
   <div class="mute" style="text-align:center;margin:6px 0 4px">Host ya Client me koi dikkat? <b>Pankaj Kumar Jaiswal</b> — +91 87708 82942<br><a href="https://wa.me/918770882942?text=MeraPrint%20me%20madad%20chahiye" target="_blank" rel="noopener" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#16a34a;color:#fff;text-decoration:none;font-weight:600">💬 WhatsApp</a><a href="tel:+918770882942" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#0a7cff;color:#fff;text-decoration:none;font-weight:600">📞 Call</a></div>
   <p class="mute" style="text-align:center;margin:18px 0 8px">© 2027 Pankaj Kumar Jaiswal. All rights reserved. Sarvadhikar surakshit.</p>
 </main>
@@ -421,7 +431,7 @@ async function openHost(i) {
   if (!base) { st.innerHTML = '✖ PC nahi mila. Host PC chalu hai aur START-HOST.bat chal raha hai? <a href="#" onclick="openHost(' + i + ');return false">🔁 Dobara</a>'; return; }
   cur.base = base;
   try {
-    const me = await api('/api/me');
+    const me = await api('/api/me' + (A && A.versionCode ? '?app=' + A.versionCode() : ''));
     cur.perms = me.perms; h.name = me.host; h.lan = me.lan; h.url = me.url || h.url; if (me.gh) h.gh = me.gh; if (me.fb) h.fb = me.fb;
     if (h.manual && h.manual.indexOf('trycloudflare') > 0) h.manual = '';    // purana badalne wala link yaad na rakho
     saveHosts();
@@ -510,9 +520,15 @@ async function loadPrinters() {
   } catch (e) { s.innerHTML = '<option value="">✖ ' + esc(e.message) + '</option>'; }
 }
 function pickFiles() { $('pInput').value = ''; $('pInput').click(); }
-$('pInput').addEventListener('change', e => { let n = 0; for (const f of e.target.files) { files.push({ name: f.name, size: f.size, file: f, mime: f.type }); n++; } filesAdded(n); });
+$('pInput').addEventListener('change', e => { let n = 0, dup = 0;
+  for (const f of e.target.files) {
+    if (files.some(x => x.name === f.name && x.size === f.size)) { dup++; continue; }   // wahi file dobara na jude
+    files.push({ name: f.name, size: f.size, file: f, mime: f.type }); n++;
+  }
+  if (dup) toast('ℹ️ ' + dup + ' file pehle se list me hai — dobara nahi jodi');
+  filesAdded(n); });
 function renderFiles() {
-  $('pFiles').innerHTML = files.length ? files.map((f, i) => '<div class="pv"><div class="th">' + (f.thumb ? '<img src="' + f.thumb + '" alt="">' : icon(f.name)) + '</div>' +
+  $('pList').innerHTML = files.length ? files.map((f, i) => '<div class="pv"><div class="th">' + (f.thumb ? '<img src="' + f.thumb + '" alt="">' : icon(f.name)) + '</div>' +
       '<div class="n"><b>' + esc(f.name) + '</b><div class="mute">' + mb(f.size) + (f.pages ? ' • ' + f.pages + ' page' : '') + (f.pvErr ? ' • ' + esc(f.pvErr) : '') + '</div>' +
       '<div class="ok">✅ Print ke liye taiyaar</div></div><button class="x" onclick="files.splice(' + i + ',1);renderFiles()">✕</button></div>').join('') +
       '<div class="ready">✅ ' + files.length + ' file print ke liye aa gayi — neeche settings dekho aur 🖨️ Print karo dabao</div>'
@@ -576,8 +592,17 @@ async function doPrint() {
   if (!printer) return toast('Printer nahi mila');
   store.set('mp_printer_' + cur.h.hostId, printer);
   const opts = { printer, copies: +$('pCopies').value || 1, pages: $('pPages').value.trim(), color: $('pColor').value, duplex: $('pDuplex').value, paper: $('pPaper').value, orient: $('pOrient').value, fit: $('pFit').value };
+  const copies = +$('pCopies').value || 1;
+  if (files.length > 1 || copies > 1) {
+    if (!confirm(files.length + ' file × ' + copies + ' copy print hongi:\n\n' + files.map(f => '• ' + f.name).join('\n') + '\n\nTheek hai?')) return;
+  }
+  if (printing) return toast('Pichhla print abhi ja raha hai...');
+  printing = true; $('pBtn').disabled = true;
   const list = files.splice(0); renderFiles();
+  toast('🖨️ ' + list.length + ' file PC ko ja rahi hai — neeche "Print ki haalat" dekhiye');
+  setTimeout(() => $('pJobsCard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   let hadShared = false;
+  try {
   for (const f of list) {
     const row = jobRow(f.name);
     try {
@@ -588,8 +613,10 @@ async function doPrint() {
       watchJob(r.job, row);
     } catch (e) { row.set('✖ ' + e.message, 'error'); }
   }
+  } finally { printing = false; $('pBtn').disabled = false; }
   if (hadShared && A && A.clearShared) A.clearShared();
 }
+let printing = false;
 async function watchJob(id, row, onDone) {
   const LBL = { approval: '⏳ Host PC par "Allow" ka intezaar...', printing: '🖨️ Print ho raha hai...', scanning: '📠 Scan ho raha hai...' };
   for (let n = 0; n < 400; n++) {
@@ -628,19 +655,71 @@ async function doScan() {
       const blob = await res.blob();
       if (lastScan) URL.revokeObjectURL(lastScan.url);
       lastScan = { blob, name: j.name || 'scan.jpg', url: URL.createObjectURL(blob) };
+      scanPages.push(blob); scanPagesUi();
       $('scanImg').src = lastScan.url; $('scanImg').style.display = 'block'; $('sActs').style.display = '';
       row.set('✅ Scan taiyaar (' + mb(blob.size) + ')', 'done');
     });
   } catch (e) { row.set('✖ ' + e.message, 'error'); }
   finally { $('sBtn').disabled = false; }
 }
-function saveScan() {
-  if (!lastScan) return;
+// ---- scan ke page: PDF (sab page ek file me) ya JPEG ----
+let scanPages = [];
+function scanPagesUi() { $('sPages').textContent = scanPages.length > 1 ? '📑 ' + scanPages.length + ' page scan hue — PDF me sab ek saath aayenge' : '📑 1 page scan hua'; }
+function newScanSet() { scanPages = []; lastScan = null; $('sActs').style.display = 'none'; $('scanImg').style.display = 'none'; $('sMsg').textContent = ''; toast('Naya scan shuru kijiye'); }
+function jpegComps(d) {   // JPEG me rang kitne (1 = black-white, 3 = color, 4 = CMYK)
+  for (let i = 2; i + 9 < d.length;) {
+    if (d[i] !== 0xFF) { i++; continue; }
+    const m = d[i + 1];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) return d[i + 9];
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+    i += 2 + ((d[i + 2] << 8) | d[i + 3]);
+  }
+  return 3;
+}
+function imgSize(blob) { return new Promise((ok, no) => { const u = URL.createObjectURL(blob), im = new Image(); im.onload = () => { ok([im.naturalWidth, im.naturalHeight]); URL.revokeObjectURL(u); }; im.onerror = () => no(new Error('Photo nahi khuli')); im.src = u; }); }
+async function makePdf(blobs) {   // JPEG seedhe PDF me (koi library nahi) — har photo ek A4 page par fit
+  const enc = t => new TextEncoder().encode(t), parts = [], offs = []; let len = 0;
+  const add = b => { if (typeof b === 'string') b = enc(b); parts.push(b); len += b.length; };
+  const obj = (n, body) => { offs[n] = len; add(n + ' 0 obj\n'); for (const b of [].concat(body)) add(b); add('\nendobj\n'); };
+  add('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const N = blobs.length, kids = [];
+  for (let i = 0; i < N; i++) kids.push((3 + i * 3) + ' 0 R');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + N + ' >>');
+  for (let i = 0; i < N; i++) {
+    const data = new Uint8Array(await blobs[i].arrayBuffer()), [w, h] = await imgSize(blobs[i]);
+    const PW = w > h ? 842 : 595, PH = w > h ? 595 : 842, sc = Math.min(PW / w, PH / h), dw = w * sc, dh = h * sc, x = (PW - dw) / 2, y = (PH - dh) / 2;
+    const pg = 3 + i * 3, im = pg + 1, ct = pg + 2, cs = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + x.toFixed(2) + ' ' + y.toFixed(2) + ' cm /Im0 Do Q';
+    obj(pg, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Resources << /XObject << /Im0 ' + im + ' 0 R >> >> /Contents ' + ct + ' 0 R >>');
+    obj(im, ['<< /Type /XObject /Subtype /Image /Width ' + w + ' /Height ' + h + ' /ColorSpace ' + ({ 1: '/DeviceGray', 4: '/DeviceCMYK' }[jpegComps(data)] || '/DeviceRGB') + ' /BitsPerComponent 8 /Filter /DCTDecode /Length ' + data.length + ' >>\nstream\n', data, '\nendstream']);
+    obj(ct, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+  }
+  const total = 3 + N * 3, xref = len;
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let n = 1; n < total; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  add(x + 'trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function saveBlob(blob, name, mime) {
   if (A && A.saveFile) {
     const fr = new FileReader();
-    fr.onload = () => { const ok = A.saveFile(lastScan.name, 'image/jpeg', String(fr.result).split(',')[1]); toast(ok ? '✅ Download/MeraPrint me save hua' : '✖ Save nahi hua'); };
-    fr.readAsDataURL(lastScan.blob);
-  } else { const a = document.createElement('a'); a.href = lastScan.url; a.download = lastScan.name; document.body.appendChild(a); a.click(); a.remove(); }
+    fr.onload = () => { const ok = A.saveFile(name, mime, String(fr.result).split(',')[1]); toast(ok ? '✅ ' + name + ' — Download/MeraPrint me save hua' : '✖ Save nahi hua'); };
+    fr.readAsDataURL(blob);
+  } else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+}
+async function saveScanPdf() {
+  if (!scanPages.length) return;
+  try {
+    toast('PDF ban raha hai...');
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    const name = 'Scan_' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + '.pdf';
+    saveBlob(await makePdf(scanPages), name, 'application/pdf');
+  } catch (e) { toast('✖ PDF nahi bana: ' + e.message); }
+}
+function saveScan() {   // JPEG: aakhri page (kai page ho to sab alag-alag JPEG)
+  if (!lastScan) return;
+  if (scanPages.length > 1) scanPages.forEach((b, i) => setTimeout(() => saveBlob(b, lastScan.name.replace(/\.jpe?g$/i, '') + '_p' + (i + 1) + '.jpg', 'image/jpeg'), i * 700));
+  else saveBlob(lastScan.blob, lastScan.name, 'image/jpeg');
 }
 
 // ---------------- Files: bhejo / download ----------------
@@ -694,6 +773,16 @@ async function dl(path) {
       else { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); row.set('⬇️ Download shuru', 'done'); }
     });
   } catch (e) { row.set('✖ ' + e.message, 'error'); }
+}
+
+// ---------------- Print service jaanch (phone) ----------------
+function runDiag() {
+  const o = $('diagOut'); o.style.display = ''; o.textContent = 'Jaanch rahe hain...';
+  let s = { seen: 0, log: [] }; try { s = JSON.parse(A.svcLog()); } catch (e) {}
+  const head = 'App version: ' + (A.versionCode ? A.versionCode() : '?') + '\n' +
+    'Print service: ' + (s.seen ? 'chali thi (' + new Date(s.seen).toLocaleString('en-IN') + ')' : 'KABHI NAHI CHALI → Settings me MeraPrint ON karo, phir 🧪 Test print dabao') + '\n\n';
+  window.onDiag = r => { o.textContent = head + (s.crash ? '‼️ AAKHRI CRASH —\n' + s.crash.slice(0, 1500) + '\n\n' : '') + '— Abhi ki jaanch —\n' + r + '\n— Service ka log —\n' + (s.log.slice(-12).join('\n') || '(khaali)'); };
+  if (A.diag) A.diag(); else window.onDiag('(purani app)');
 }
 
 // ---------------- Ek Login ID = ek system: is system ki pehchaan ----------------
@@ -918,6 +1007,7 @@ for (const b of document.querySelectorAll('#rKeys button')) b.addEventListener('
 });
 
 // ---------------- Start ----------------
+if (A && A.versionCode) try { $('appVer').textContent = 'MeraPrint app v1.' + A.versionCode(); } catch (e) {}
 takeShared();
 ticketLogin().then(done => {
   if (done) return;

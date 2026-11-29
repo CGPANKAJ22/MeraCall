@@ -155,7 +155,7 @@ async function load() {
       KINDS.map(k => '<td>' + sel('user:' + u.user, k, u.perms[k]) + '</td>').join('') +
       '<td class="row">' + (u.bound ? '<button data-u="' + esc(u.user) + '" onclick="userUnbind(this.dataset.u)" title="Ye ID kisi naye system par lag sake">🔓 Device chhudao</button>' : '') + '<button data-u="' + esc(u.user) + '" onclick="userPass(this.dataset.u)">🔁 Password</button><button data-u="' + esc(u.user) + '" onclick="userDel(this.dataset.u)">🗑️</button></td></tr>').join('')
       : '<tr><td colspan="10" class="mute">Abhi koi login nahi. Upar Login ID + Password daal kar banaiye.</td></tr>';
-    document.getElementById('devs').innerHTML = s.devices.length ? s.devices.map(d => '<tr><td><b>' + esc(d.name) + '</b>' +
+    document.getElementById('devs').innerHTML = s.devices.length ? s.devices.map(d => '<tr><td><b>' + esc(d.name) + '</b>' + (d.app ? ' <span class="mute">(app v1.' + d.app + ')</span>' : '') +
       (d.remote ? ' <span class="live">● Remote chal raha</span>' : '') + '</td><td class="mute">' + ago(d.lastSeen) + '</td>' +
       (d.user ? '<td colspan="7" class="mute">👤 Login <b>' + esc(d.user) + '</b> wali ijazat (upar badliye)</td>' : KINDS.map(k => '<td>' + sel(d.id, k, d.perms[k]) + '</td>').join('')) +
       '<td class="row"><button onclick="renDev(\'' + d.id + '\')">✏️</button>' +

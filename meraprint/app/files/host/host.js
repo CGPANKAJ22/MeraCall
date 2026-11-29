@@ -684,6 +684,7 @@ async function handle(req, res) {
   touch(dev);
   const myPerms = permsOf(dev.id);
 
+  if (req.method === 'GET' && p === '/api/me' && u.searchParams.get('app')) { const d = state.devices[dev.id]; const v = parseInt(u.searchParams.get('app'), 10) || 0; if (d && d.app !== v) { d.app = v; save(); } }
   if (req.method === 'GET' && p === '/api/me') return send(res, 200, { name: dev.name, host: cfg.hostName, hostId: state.hostId, perms: myPerms, lan: lanUrls(), url: publicUrl, gh: GH_REPO, fb: FB });
   if (req.method === 'GET' && p === '/api/client') return send(res, 200, { ver: clientVer() });
   if (req.method === 'POST' && p === '/api/web-ticket') {
@@ -894,7 +895,7 @@ async function admin(req, res) {
       github: GH_REPO && GH_TOKEN ? (ghOk ? 'ok' : 'wait') : '', goLink: GO_LINK ? GO_LINK + state.hostId : '',
       fbOk, owner: OWNER, ver: APP_VER, update: updState,
       defaults: state.defaults,
-      devices: Object.entries(state.devices).map(([id, d]) => ({ id, name: d.name, user: d.user || '', perms: permsOf(id), created: d.created, lastSeen: d.lastSeen, remote: [...sessions].some(s => s.ok && s.dev.id === id) })),
+      devices: Object.entries(state.devices).map(([id, d]) => ({ id, name: d.name, user: d.user || '', app: d.app || 0, perms: permsOf(id), created: d.created, lastSeen: d.lastSeen, remote: [...sessions].some(s => s.ok && s.dev.id === id) })),
       users: Object.entries(state.users).map(([u, x]) => ({ user: u, perms: Object.assign({}, state.defaults, x.perms), devices: Object.values(state.devices).filter(d => d.user === u).length,
         bound: x.bound ? { name: x.bound.name, at: x.bound.at } : null, online: Object.keys(state.devices).some(k => state.devices[k].user === u && agents.has(k)),
         lastSeen: Math.max(0, ...Object.values(state.devices).filter(d => d.user === u).map(d => d.lastSeen || 0)) })),
@@ -972,17 +973,23 @@ let publicUrl = '';
 let ghLast = '', ghOk = false;
 const ghApi = p => 'https://api.github.com/repos/' + GH_REPO + '/contents/' + p;
 const ghHead = () => ({ Authorization: 'Bearer ' + GH_TOKEN, 'User-Agent': 'MeraPrint-Host', Accept: 'application/vnd.github+json' });
-async function ghPut(p, text, msg) {
+async function ghPut(p, text, msg, retry) {
   let sha;
   const g = await fetch(ghApi(p), { headers: ghHead() });
   if (g.status === 200) { const j = await g.json(); sha = j.sha; if (j.content && Buffer.from(j.content, 'base64').toString('utf8') === text) return true; }
   const r = await fetch(ghApi(p), { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHead()),
     body: JSON.stringify({ message: msg, content: Buffer.from(text).toString('base64'), sha }) });
+  if ((r.status === 409 || r.status === 422) && !retry) { await new Promise(x => setTimeout(x, 2500)); return ghPut(p, text, msg, true); }   // do likhai takrayi -> taaza sha se dobara
   if (!r.ok) throw new Error('GitHub ' + r.status + ' ' + (await r.text()).slice(0, 120));
   return true;
 }
+let ghBusy = false;
 async function announceGh() {
-  if (!GH_REPO || !GH_TOKEN || !publicUrl) return;
+  if (!GH_REPO || !GH_TOKEN || !publicUrl || ghBusy) return;
+  ghBusy = true;
+  try { await announceGh2(); } finally { ghBusy = false; }
+}
+async function announceGh2() {
   const key = publicUrl + '|' + lanUrls().join(',');
   if (key === ghLast) return;
   try {
@@ -1101,7 +1108,8 @@ function startTunnel() {
   const t = spawn(exe, ['tunnel', '--url', 'http://localhost:' + cfg.port, '--no-autoupdate'], { windowsHide: true });
   tunnelProc = t; tunnelFails = 0;
   const onOut = d => {
-    const m = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(String(d));
+    // sirf asli tunnel pata (api.trycloudflare.com error me aata hai — wo pata nahi hai)
+    const m = /https:\/\/(?!api\.)[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/.exec(String(d));
     if (m && m[0] !== publicUrl) { publicUrl = m[0]; log('🌐 Internet par chalu: ' + publicUrl); announce(); }
   };
   t.stdout.on('data', onOut); t.stderr.on('data', onOut);

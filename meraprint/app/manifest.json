@@ -1,13 +1,13 @@
 {
  "app": "MeraPrint Host",
- "version": 3,
- "date": "2026-11-29T12:41:36.711Z",
- "note": "pojkj",
+ "version": 4,
+ "date": "2026-11-29T14:12:27.938Z",
+ "note": "879",
  "files": [
   {
    "path": "host/host.js",
-   "sha256": "d2ebbe0a987c0eeff343672e6f92596bd0232f532f8db704ad46f2304cea9632",
-   "size": 71694
+   "sha256": "27481fd9d24d68fd9c17b10dbe80140330b64740c3310edd5b51f17b330adbb8",
+   "size": 72371
   },
   {
    "path": "host/helper.cs",
@@ -26,13 +26,13 @@
   },
   {
    "path": "host/admin.html",
-   "sha256": "5046d5a3661feb9a5a1851c8708f9a53907a15aaedc5b8c516a177864b9d704e",
-   "size": 14940
+   "sha256": "5c838bbee49bc970d8425bbfc23ed820e9ce05f943d00ea3536d1ecec8334312",
+   "size": 15009
   },
   {
    "path": "web/index.html",
-   "sha256": "745e61af229c2b71d938466e83e9966b7da403830f5390a00ae3e28ebfe832c1",
-   "size": 61634
+   "sha256": "c81340657bd035166b5e6894d37ed66746d20895a8c671b878f7d027c486da1d",
+   "size": 68267
   },
   {
    "path": "web/go.html",
@@ -56,13 +56,13 @@
   },
   {
    "path": "out/MeraPrint.apk",
-   "sha256": "c8bc3b3da275e83f1bc1b47f6d0bef3c2dda18f6813ace32d0c84c9d025806cf",
-   "size": 49762
+   "sha256": "ce67e729f9394471239abf25399234219d1aebec5e6140f80e622faa13b123c0",
+   "size": 57954
   },
   {
    "path": "out/MeraPrint.json",
-   "sha256": "8e14d9f6f4ecdbd53ac594ff0e8b2ba3ffb56bf283799ce1fd5004613b5b0884",
-   "size": 111
+   "sha256": "c9bfa1962e65ddaee9690c3766c205d1b215b6bfa267f0f9615b2d08934267e8",
+   "size": 200
   },
   {
    "path": "README.md",
