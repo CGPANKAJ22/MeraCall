@@ -34,6 +34,7 @@ echo MeraPrint ab PC chalu hote hi apne aap chalega (ghadi ke paas icon).
 timeout /t 8 >nul
 exit /b
 //==CSHARP==
+// © 2027 Pankaj Kumar Jaiswal. All rights reserved.
 // MeraPrint Client (PC) - Host PC ke saare printer is PC ke HAR software me (Aadhaar client, Word, PDF, browser...)
 // Kaise: har Host printer ke liye yahan ek printer banta hai ("... (MeraPrint - Host)") jo "Microsoft Print To PDF"
 // se PDF banakar C:\ProgramData\MeraPrint\spool me rakhta hai. Ye program use turant Host par bhej deta hai.
@@ -50,6 +51,11 @@ using System.Collections.Generic;
 using System.Windows.Forms;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
+
+[assembly: System.Reflection.AssemblyTitle("MeraPrint Client")]
+[assembly: System.Reflection.AssemblyCompany("Pankaj Kumar Jaiswal")]
+[assembly: System.Reflection.AssemblyProduct("MeraPrint")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright \u00A9 2027 Pankaj Kumar Jaiswal. All rights reserved.")]
 
 static class MP
 {
@@ -83,6 +89,7 @@ static class MP
             Files.SendMode(fl);
             return;
         }
+        try { SetProcessDPIAware(); } catch { }
         bool first;
         Mutex mx = new Mutex(true, "MeraPrintClient_Pankaj", out first);
         if (!first) { MessageBox.Show("MeraPrint Client pehle se chal raha hai (neeche ghadi ke paas icon).", "MeraPrint"); return; }
@@ -109,6 +116,7 @@ static class MP
         Thread w = new Thread(WatchLoop); w.IsBackground = true; w.Start();
         Thread r = new Thread(RetryLoop); r.IsBackground = true; r.Start();
         StartScanner();
+        StartAgent();
         Thread up = new Thread(UpdateLoop); up.IsBackground = true; up.Start();
         Application.Run();
         GC.KeepAlive(mx);
@@ -116,6 +124,19 @@ static class MP
 
     // Token disk par Windows DPAPI se band: file copy karke doosre PC / doosre user par le jao to nahi khulti
     static readonly byte[] Ent = Encoding.UTF8.GetBytes("MeraPrint-Pankaj-v1");
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    /** Is PC ki pakki pehchaan (Ek Login ID = ek system) — Windows MachineGuid */
+    static string SystemKey()
+    {
+        try
+        {
+            using (RegistryKey b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64))
+            using (RegistryKey k = b.OpenSubKey(@"SOFTWARE\Microsoft\Cryptography"))
+            { object g = k != null ? k.GetValue("MachineGuid") : null; if (g != null) return "c:" + g.ToString(); }
+        }
+        catch { }
+        return "c:" + Environment.MachineName;
+    }
     static void LoadCfg()
     {
         try { if (File.Exists(CfgFile)) cfg = J.Deserialize<Dictionary<string, object>>(File.ReadAllText(CfgFile, Encoding.UTF8)); } catch { }
@@ -268,7 +289,7 @@ static class MP
     static bool SetupForm(string hosts)
     {
         Form f = new Form();
-        f.Text = "MeraPrint Client - Host PC se jodein";
+        f.Text = "MeraPrint Client - Host PC se jodein   (\u00A9 2027 Pankaj Kumar Jaiswal)";
         f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.StartPosition = FormStartPosition.CenterScreen;
         f.ClientSize = new Size(470, 460); f.Font = new Font("Segoe UI", 10.5f);
         Label l1 = new Label(); l1.Text = "Host ID ya Host PC ka pata (Host ke admin panel me):"; l1.SetBounds(18, 14, 440, 22);
@@ -329,7 +350,7 @@ static class MP
                 if (!byLogin && pin.Text.Trim().Length != 6) throw new Exception("Login ID + Password daaliye (ya PIN 6 ank ka)");
                 Dictionary<string, object> body = new Dictionary<string, object>();
                 body["name"] = nm.Text.Trim() == "" ? Environment.MachineName : nm.Text.Trim();
-                if (byLogin) { body["user"] = usr.Text.Trim(); body["pass"] = pwd.Text; } else body["pin"] = pin.Text.Trim();
+                if (byLogin) { body["user"] = usr.Text.Trim(); body["pass"] = pwd.Text; body["dkey"] = SystemKey(); } else body["pin"] = pin.Text.Trim();
                 cfg.Remove("token");
                 int code; string resp = Http("POST", b + (byLogin ? "/api/login" : "/api/pair"), J.Serialize(body), 20000, out code);
                 if (code != 200) throw new Exception(Err(resp, "Nahi jud paya (" + code + ")"));
@@ -413,7 +434,7 @@ static class MP
         {
             string lg = ""; try { lg = File.ReadAllText(Path.Combine(Root, "make-printers.log")); } catch { lg = "(log nahi bana - Windows ijazat me Yes dabaya tha?)"; }
             try { File.WriteAllText(Path.Combine(Dir, "printer-log.txt"), lg); Process.Start("notepad.exe", "\"" + Path.Combine(Dir, "printer-log.txt") + "\""); } catch { }
-            MessageBox.Show("Printers nahi bane. Notepad me log khula hai - uska photo bhejiye.", "MeraPrint");
+            MessageBox.Show("Printers nahi bane. Notepad me log khula hai - uska photo WhatsApp kijiye:\nPankaj Kumar Jaiswal  +91 87708 82942", "MeraPrint");
         }
         else MessageBox.Show("Ho gaya! Ab is PC ke har software me Print dabakar ye printer chuniye:\n\n" + made + "\n\nPrint seedha Host PC (" + S("hostName") + ") par jayega.", "MeraPrint");
     }
@@ -562,6 +583,28 @@ static class MP
         }
     }
 
+    // ---------------- 👥 Agent (doosre is PC ko chala sakein) ----------------
+    static void StartAgent()
+    {
+        Agent.BaseUrl = delegate { return Base(baseUrl == null); };
+        Agent.Token = delegate { return S("token"); };
+        Agent.MyName = delegate { return Environment.MachineName; };
+        Agent.Note = Note;
+        Agent.Ui = ui;
+        Agent.Enabled = delegate { return S("agent") != "off" && S("token") != ""; };
+        Agent.IsTrusted = delegate (string n) { return L("trust").Contains(n); };
+        Agent.AddTrust = delegate (string n) { List<string> t = L("trust"); if (!t.Contains(n)) { t.Add(n); cfg["trust"] = t; SaveCfg(); } };
+        Agent.Start();
+    }
+    /** Browser me usi system ke naam par kholo (Login dobara nahi, naya device nahi) */
+    static void OpenBrowser()
+    {
+        if (Base(baseUrl == null) == null) { Note("Host nahi mila", true); return; }
+        int code; Dictionary<string, object> o = Obj(Http("POST", baseUrl + "/api/web-ticket", "{}", 15000, out code));
+        if (code != 200 || o == null || !o.ContainsKey("ticket")) { Note("Browser link nahi bana (" + code + ")", true); return; }
+        try { Process.Start(baseUrl + "/#mpt=" + o["ticket"]); } catch { }
+    }
+
     // ---------------- NAPS2 scanner (Escl) ko Host se jodna ----------------
     static void StartScanner()
     {
@@ -630,11 +673,18 @@ static class MP
         tray.Text = "MeraPrint Client - " + (S("hostName").Length > 40 ? S("hostName").Substring(0, 40) : S("hostName"));
         ContextMenuStrip m = new ContextMenuStrip();
         m.Items.Add("Host: " + S("hostName")).Enabled = false;
+        m.Items.Add("Madad: WhatsApp Pankaj (+91 87708 82942)", null, delegate { try { Process.Start("https://wa.me/918770882942?text=MeraPrint%20me%20madad%20chahiye"); } catch { } });
+        m.Items.Add("\u00A9 2027 Pankaj Kumar Jaiswal").Enabled = false;
         ToolStripMenuItem bw = new ToolStripMenuItem("Black & White (rang nahi)"); bw.Checked = S("color") == "bw";
         bw.Click += delegate { bw.Checked = !bw.Checked; cfg["color"] = bw.Checked ? "bw" : "color"; SaveCfg(); };
         ToolStripMenuItem dx = new ToolStripMenuItem("Kagaz ke dono taraf"); dx.Checked = S("duplex") == "long";
         dx.Click += delegate { dx.Checked = !dx.Checked; cfg["duplex"] = dx.Checked ? "long" : "none"; SaveCfg(); };
         m.Items.Add("Files: Host se lo / Host ko bhejo", null, delegate { Files.Show(); });
+        m.Items.Add("Browser me kholo (Remote / doosre PC / sab kuch)", null, delegate { ThreadPool.QueueUserWorkItem(delegate { OpenBrowser(); }); });
+        ToolStripMenuItem ag = new ToolStripMenuItem("Doosre jude device is PC ko chala sakein (Allow poochh kar)"); ag.Checked = S("agent") != "off";
+        ag.Click += delegate { ag.Checked = !ag.Checked; cfg["agent"] = ag.Checked ? "on" : "off"; SaveCfg(); Note(ag.Checked ? "Ab doosre (Allow ke baad) is PC ko chala sakte hain" : "Ab koi doosra is PC ko nahi chala sakta", false); };
+        m.Items.Add(ag);
+        m.Items.Add("'Hamesha allow' wali list saaf karo", null, delegate { cfg["trust"] = new List<string>(); SaveCfg(); Note("Ab har baar Allow poochha jayega", false); });
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(bw); m.Items.Add(dx);
         m.Items.Add(new ToolStripSeparator());
@@ -1008,14 +1058,15 @@ static class Files
     static string Plain(string s) { StringBuilder b = new StringBuilder(); foreach (char c in s ?? "") if (c < 0x2000) b.Append(c); return b.ToString().Trim(); }
 
     /** Ek file Host par bhejo. Lautata hai: "" = ho gaya, warna galti */
-    public static string Upload(string file, Action<string> status)
+    public static string Upload(string file, Action<string> status) { return Upload(file, status, "/api/send"); }
+    public static string Upload(string file, Action<string> status, string endpoint)
     {
         string name = Path.GetFileName(file);
         try
         {
             string b = BaseUrl(); if (b == null) return "Host PC nahi mila";
             FileInfo fi = new FileInfo(file);
-            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(b + "/api/send");
+            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(b + endpoint);
             r.Method = "PUT"; r.Timeout = 60000; r.ReadWriteTimeout = 600000; r.AllowWriteStreamBuffering = false; r.SendChunked = false;
             r.Headers["x-token"] = Token(); r.Headers["x-name"] = Uri.EscapeDataString(name);
             r.ContentType = "application/octet-stream"; r.ContentLength = fi.Length;
@@ -1038,6 +1089,7 @@ static class Files
             }
             Dictionary<string, object> o = Obj(resp);
             if (code != 200) return Str(o, "err") != "" ? Str(o, "err") : "Host ne mana kiya (" + code + ")";
+            if (Str(o, "job") == "") { status(name + " - " + Plain(Str(o, "msg"))); return ""; }
             Dictionary<string, object> j = WaitJob(Str(o, "job"), status);
             if (Str(j, "state") == "done") { status(name + " - " + Plain(Str(j, "msg"))); return ""; }
             return Plain(Str(j, "msg"));
@@ -1056,12 +1108,17 @@ static class Files
         status(name + " - Host se maang rahe hain...");
         Dictionary<string, object> j = WaitJob(Str(o, "job"), status);
         if (Str(j, "state") != "done" || Str(j, "ticket") == "") { err = Plain(Str(j, "msg")); if (err == "") err = "Download nahi mila"; return null; }
+        return FetchTicket(Str(j, "ticket"), name, status, out err);
+    }
+    public static string FetchTicket(string ticket, string name, Action<string> status, out string err)
+    {
+        err = null;
         try
         {
             Directory.CreateDirectory(DownDir);
             string dest = Path.Combine(DownDir, name), ext = Path.GetExtension(name), bn = Path.GetFileNameWithoutExtension(name);
             for (int k = 1; File.Exists(dest); k++) dest = Path.Combine(DownDir, bn + " (" + k + ")" + ext);
-            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(BaseUrl() + "/dl/" + Str(j, "ticket"));
+            HttpWebRequest r = (HttpWebRequest)WebRequest.Create(BaseUrl() + "/dl/" + ticket);
             r.Timeout = 60000; r.ReadWriteTimeout = 600000;
             using (HttpWebResponse resp = (HttpWebResponse)r.GetResponse())
             using (Stream s = resp.GetResponseStream())
@@ -1087,8 +1144,8 @@ static class Files
     {
         if (win != null && !win.IsDisposed) { win.WindowState = FormWindowState.Normal; win.Activate(); return; }
         Form f = new Form(); win = f;
-        f.Text = "MeraPrint Files - Host: " + HostName();
-        f.Size = new Size(760, 560); f.MinimumSize = new Size(560, 400); f.StartPosition = FormStartPosition.CenterScreen;
+        f.Text = "MeraPrint Files - Host: " + HostName() + "   (\u00A9 2027 Pankaj Kumar Jaiswal)";
+        f.Size = new Size(1000, 580); f.MinimumSize = new Size(700, 400); f.StartPosition = FormStartPosition.CenterScreen;
         f.Font = new Font("Segoe UI", 10f); f.AllowDrop = true;
         Panel top = new Panel(); top.Dock = DockStyle.Top; top.Height = 48;
         Button up = new Button(); up.Text = "Upar"; up.SetBounds(8, 8, 70, 32);
@@ -1096,7 +1153,9 @@ static class Files
         Button send = new Button(); send.Text = "File bhejo (Host par)"; send.SetBounds(160, 8, 180, 32); send.BackColor = Color.FromArgb(10, 124, 255); send.ForeColor = Color.White; send.FlatStyle = FlatStyle.Flat;
         Button dl = new Button(); dl.Text = "Download (is PC par)"; dl.SetBounds(346, 8, 180, 32); dl.BackColor = Color.FromArgb(22, 163, 74); dl.ForeColor = Color.White; dl.FlatStyle = FlatStyle.Flat;
         Button openDl = new Button(); openDl.Text = "Downloads kholo"; openDl.SetBounds(532, 8, 150, 32);
-        top.Controls.AddRange(new Control[] { up, refresh, send, dl, openDl });
+        Button peer = new Button(); peer.Text = "Kisi device ko bhejo"; peer.SetBounds(688, 8, 170, 32);
+        Button inbox = new Button(); inbox.Text = "Aayi files"; inbox.SetBounds(864, 8, 110, 32); inbox.BackColor = Color.FromArgb(254, 243, 199);
+        top.Controls.AddRange(new Control[] { up, refresh, send, dl, openDl, peer, inbox });
         Label path = new Label(); path.Dock = DockStyle.Top; path.Height = 24; path.Padding = new Padding(8, 3, 0, 0); path.ForeColor = Color.DimGray;
         ListView lv = new ListView(); lv.Dock = DockStyle.Fill; lv.View = View.Details; lv.FullRowSelect = true; lv.MultiSelect = true; lv.HideSelection = false;
         lv.Columns.Add("Naam", 380); lv.Columns.Add("Size", 100); lv.Columns.Add("Tareekh", 160);
@@ -1188,6 +1247,8 @@ static class Files
                 try { f.BeginInvoke((MethodInvoker)delegate { dl.Enabled = true; }); } catch { }
             });
         };
+        peer.Click += delegate { PeerSend(f, say); };
+        inbox.Click += delegate { Inbox(f, say); };
         openDl.Click += delegate { try { Directory.CreateDirectory(DownDir); Process.Start("explorer.exe", "\"" + DownDir + "\""); } catch { } };
         f.DragEnter += delegate (object s, DragEventArgs e) { if (e.Data.GetDataPresent(DataFormats.FileDrop)) e.Effect = DragDropEffects.Copy; };
         f.DragDrop += delegate (object s, DragEventArgs e) { string[] fl = e.Data.GetData(DataFormats.FileDrop) as string[]; if (fl != null) sendFiles(fl); };
@@ -1196,6 +1257,82 @@ static class Files
         lv.DragDrop += delegate (object s, DragEventArgs e) { string[] fl = e.Data.GetData(DataFormats.FileDrop) as string[]; if (fl != null) sendFiles(fl); };
         f.Shown += delegate { load(""); };
         f.Show();
+    }
+
+    // ---------- 👥 Aapas me file ----------
+    static void PeerSend(Form owner, Action<string> say)
+    {
+        int code; Dictionary<string, object> o = Obj(Http("GET", "/api/peers", null, 20000, out code));
+        if (code != 200) { say("Galti: " + Str(o, "err")); return; }
+        List<string> ids = new List<string>(), names = new List<string>();
+        object pv; if (o.TryGetValue("peers", out pv) && pv is IEnumerable) foreach (object x in (IEnumerable)pv) { Dictionary<string, object> d = x as Dictionary<string, object>; if (d == null) continue; ids.Add(Str(d, "id")); names.Add((Str(d, "online") == "True" ? "[online] " : "") + Str(d, "name")); }
+        if (ids.Count == 0) { say("Host se koi aur device juda nahi hai"); return; }
+        Form f = new Form(); f.Text = "Kisko bhejna hai?"; f.ClientSize = new Size(460, 120); f.StartPosition = FormStartPosition.CenterParent; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.Font = new Font("Segoe UI", 10.5f);
+        ComboBox cb = new ComboBox(); cb.DropDownStyle = ComboBoxStyle.DropDownList; cb.SetBounds(15, 15, 430, 30); foreach (string n in names) cb.Items.Add(n); cb.SelectedIndex = 0;
+        Button ok = new Button(); ok.Text = "File chuno aur bhejo"; ok.SetBounds(15, 60, 430, 42);
+        string to = null;
+        ok.Click += delegate { to = ids[cb.SelectedIndex]; f.Close(); };
+        f.Controls.Add(cb); f.Controls.Add(ok); f.ShowDialog(owner);
+        if (to == null) return;
+        OpenFileDialog dlg = new OpenFileDialog(); dlg.Multiselect = true; dlg.Title = "Bhejne ke liye file chuniye";
+        if (dlg.ShowDialog(owner) != DialogResult.OK) return;
+        string[] files = dlg.FileNames;
+        ThreadPool.QueueUserWorkItem(delegate
+        {
+            int good = 0; string last = "";
+            foreach (string x in files) { string e = Upload(x, say, "/api/peer-send?to=" + Uri.EscapeDataString(to)); if (e == "") good++; else last = Path.GetFileName(x) + ": " + e; }
+            say(good + "/" + files.Length + " file bhej di" + (last != "" ? "   |   Galti: " + last : ""));
+        });
+    }
+    static void Inbox(Form owner, Action<string> say)
+    {
+        Form f = new Form(); f.Text = "Aapke liye aayi files (doosre device ne bheji)"; f.Size = new Size(640, 420); f.StartPosition = FormStartPosition.CenterParent; f.Font = new Font("Segoe UI", 10f);
+        ListView lv = new ListView(); lv.Dock = DockStyle.Fill; lv.View = View.Details; lv.FullRowSelect = true; lv.MultiSelect = true;
+        lv.Columns.Add("File", 300); lv.Columns.Add("Kisne bheji", 180); lv.Columns.Add("Size", 100);
+        Panel bp = new Panel(); bp.Dock = DockStyle.Bottom; bp.Height = 50;
+        Button get = new Button(); get.Text = "Download"; get.SetBounds(8, 8, 160, 34); get.BackColor = Color.FromArgb(22, 163, 74); get.ForeColor = Color.White; get.FlatStyle = FlatStyle.Flat;
+        Button del = new Button(); del.Text = "Hatao"; del.SetBounds(176, 8, 110, 34);
+        bp.Controls.Add(get); bp.Controls.Add(del);
+        f.Controls.Add(lv); f.Controls.Add(bp);
+        Action load = delegate
+        {
+            int code; string t = Http("GET", "/api/peer-inbox", null, 20000, out code);
+            lv.Items.Clear();
+            ArrayList l = null; try { l = J.Deserialize<ArrayList>(t); } catch { }
+            if (l != null) foreach (object x in l)
+                {
+                    Dictionary<string, object> d = x as Dictionary<string, object>; if (d == null) continue;
+                    long size = 0; try { size = Convert.ToInt64(d["size"]); } catch { }
+                    ListViewItem li = new ListViewItem(Str(d, "name")); li.SubItems.Add(Str(d, "fromName")); li.SubItems.Add(size >= 1048576 ? (size / 1048576.0).ToString("0.0") + " MB" : Math.Max(1, size / 1024) + " KB");
+                    li.Tag = Str(d, "id"); lv.Items.Add(li);
+                }
+            if (lv.Items.Count == 0) { ListViewItem li = new ListViewItem("(abhi kuch nahi aaya)"); li.Tag = ""; lv.Items.Add(li); }
+        };
+        get.Click += delegate
+        {
+            List<string[]> want = new List<string[]>();
+            foreach (ListViewItem li in lv.SelectedItems) if ((string)li.Tag != "") want.Add(new string[] { (string)li.Tag, li.Text });
+            if (want.Count == 0) return;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string lastFile = null;
+                foreach (string[] w in want)
+                {
+                    Dictionary<string, object> body = new Dictionary<string, object>(); body["id"] = w[0];
+                    int code; Dictionary<string, object> r = Obj(Http("POST", "/api/peer-get", J.Serialize(body), 20000, out code));
+                    string err; string pth = code == 200 ? FetchTicket(Str(r, "ticket"), Str(r, "name"), say, out err) : null;
+                    if (pth != null) lastFile = pth; else say(w[1] + ": download nahi hua");
+                }
+                if (lastFile != null) { say("Download ho gaya -> " + DownDir); try { Process.Start("explorer.exe", "/select,\"" + lastFile + "\""); } catch { } }
+            });
+        };
+        del.Click += delegate
+        {
+            foreach (ListViewItem li in lv.SelectedItems) if ((string)li.Tag != "") { Dictionary<string, object> body = new Dictionary<string, object>(); body["id"] = li.Tag; int code; Http("POST", "/api/peer-del", J.Serialize(body), 20000, out code); }
+            load();
+        };
+        f.Shown += delegate { load(); };
+        f.ShowDialog(owner);
     }
 
     /** Right-click > Send to > MeraPrint Host: chhoti progress window, phir band */
@@ -1218,5 +1355,235 @@ static class Files
             });
         };
         Application.Run(f);
+    }
+}
+
+// ===================================================================================
+// 👥 Aapas me Remote: ye PC Host se "agent" ki tarah juda rehta hai. Koi doosra jude device is PC ko
+// chalana chahe to yahan "Allow?" poochha jata hai. Allow = screen + mouse/keyboard Host ke raaste.
+// ===================================================================================
+static class Agent
+{
+    public static Func<string> BaseUrl, Token, MyName;
+    public static Action<string, bool> Note;
+    public static Func<bool> Enabled;
+    public static Func<string, bool> IsTrusted;
+    public static Action<string> AddTrust;
+    public static Control Ui;
+    static System.Net.WebSockets.ClientWebSocket ws;
+    static readonly object sendLock = new object();
+    static volatile bool active, capturing;
+    static string viewer = "";
+    static double scale = 0.7; static int quality = 50;
+    static byte[] lastFrame;
+    static readonly JavaScriptSerializer J = new JavaScriptSerializer();
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Explicit)] struct InputUnion { [System.Runtime.InteropServices.FieldOffset(0)] public MOUSEINPUT mi; [System.Runtime.InteropServices.FieldOffset(0)] public KEYBDINPUT ki; }
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)] struct INPUT { public uint type; public InputUnion u; }
+    static readonly HashSet<ushort> heldKeys = new HashSet<ushort>();
+    static readonly HashSet<string> heldBtn = new HashSet<string>();
+
+    public static void Start()
+    {
+        Thread t = new Thread(Loop); t.IsBackground = true; t.Start();
+        Thread k = new Thread(delegate () { while (true) { Thread.Sleep(60000); try { if (ws != null && ws.State == System.Net.WebSockets.WebSocketState.Open) SendText("{\"t\":\"ping\"}"); } catch { } } });
+        k.IsBackground = true; k.Start();
+    }
+    static void Loop()
+    {
+        int wait = 3000;
+        while (true)
+        {
+            try
+            {
+                if (!Enabled()) { Thread.Sleep(10000); continue; }
+                string b = BaseUrl();
+                if (b == null) { Thread.Sleep(15000); continue; }
+                string wsu = (b.StartsWith("https") ? "wss" : "ws") + b.Substring(b.IndexOf(':')) + "/ws-agent";
+                ws = new System.Net.WebSockets.ClientWebSocket();
+                ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+                if (!ws.ConnectAsync(new Uri(wsu), CancellationToken.None).Wait(20000) || ws.State != System.Net.WebSockets.WebSocketState.Open) throw new Exception("connect");
+                SendText(J.Serialize(new Dictionary<string, object> { { "t", "agent" }, { "token", Token() } }));
+                wait = 3000;
+                Receive();
+            }
+            catch { }
+            EndSession(false);
+            try { if (ws != null) ws.Abort(); } catch { }
+            Thread.Sleep(wait); wait = Math.Min(60000, wait * 2);
+        }
+    }
+    static void Receive()
+    {
+        byte[] buf = new byte[65536];
+        MemoryStream msg = new MemoryStream();
+        while (ws.State == System.Net.WebSockets.WebSocketState.Open)
+        {
+            System.Net.WebSockets.WebSocketReceiveResult r = ws.ReceiveAsync(new ArraySegment<byte>(buf), CancellationToken.None).Result;
+            if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) return;
+            msg.Write(buf, 0, r.Count);
+            if (!r.EndOfMessage) continue;
+            byte[] all = msg.ToArray(); msg.SetLength(0);
+            if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Text)
+                try { Handle(Encoding.UTF8.GetString(all)); } catch { }
+        }
+    }
+    static void SendText(string s) { Send(Encoding.UTF8.GetBytes(s), System.Net.WebSockets.WebSocketMessageType.Text); }
+    static void Send(byte[] d, System.Net.WebSockets.WebSocketMessageType type)
+    {
+        lock (sendLock)
+        {
+            System.Net.WebSockets.ClientWebSocket w = ws;
+            if (w == null || w.State != System.Net.WebSockets.WebSocketState.Open) return;
+            w.SendAsync(new ArraySegment<byte>(d), type, true, CancellationToken.None).Wait(30000);
+        }
+    }
+    static string Str(Dictionary<string, object> o, string k) { object v; return o != null && o.TryGetValue(k, out v) && v != null ? v.ToString() : ""; }
+    static double Num(Dictionary<string, object> o, string k) { object v; try { return o != null && o.TryGetValue(k, out v) && v != null ? Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture) : 0; } catch { return 0; } }
+
+    static void Handle(string text)
+    {
+        Dictionary<string, object> o = J.Deserialize<Dictionary<string, object>>(text);
+        string t = Str(o, "t");
+        if (t == "req") { Ask(Str(o, "from")); return; }
+        if (t == "end") { EndSession(false); Note(viewer + " ne Remote band kiya", false); return; }
+        if (t == "file") { Note(Str(o, "from") + " ne file bheji: " + Str(o, "name") + "  (icon par double-click > Aayi files)", false); return; }
+        if (!active) return;
+        switch (t)
+        {
+            case "next": if (!capturing) { capturing = true; ThreadPool.QueueUserWorkItem(delegate { try { Frame(); } catch (Exception e) { SendText(J.Serialize(new Dictionary<string, object> { { "t", "err" }, { "msg", "Screen nahi mili: " + e.Message } })); } finally { capturing = false; } }); } break;
+            case "q": scale = Math.Min(1, Math.Max(0.25, Num(o, "scale"))); quality = (int)Math.Min(90, Math.Max(15, Num(o, "q"))); lastFrame = null; break;
+            case "m": Mouse((int)(Math.Min(1, Math.Max(0, Num(o, "x"))) * 65535), (int)(Math.Min(1, Math.Max(0, Num(o, "y"))) * 65535), 0, 0x1 | 0x8000); break;
+            case "b":
+                {
+                    string b = Str(o, "b"); bool d = Str(o, "d") == "1" || Str(o, "d") == "True";
+                    uint f = b == "R" ? (d ? 0x8u : 0x10u) : b == "M" ? (d ? 0x20u : 0x40u) : (d ? 0x2u : 0x4u);
+                    Mouse(0, 0, 0, f); if (d) heldBtn.Add(b); else heldBtn.Remove(b); break;
+                }
+            case "w": { int dy = (int)Num(o, "dy"), dx = (int)Num(o, "dx"); if (dy != 0) Mouse(0, 0, unchecked((uint)dy), 0x800); if (dx != 0) Mouse(0, 0, unchecked((uint)dx), 0x1000); break; }
+            case "k": { ushort vk = (ushort)Num(o, "vk"); bool d = Str(o, "d") == "1" || Str(o, "d") == "True"; Key(vk, d); if (d) heldKeys.Add(vk); else heldKeys.Remove(vk); break; }
+            case "combo":
+                {
+                    object ko; if (!o.TryGetValue("keys", out ko) || !(ko is System.Collections.IEnumerable)) break;
+                    List<ushort> ks = new List<ushort>(); foreach (object x in (System.Collections.IEnumerable)ko) ks.Add(Convert.ToUInt16(x));
+                    if (ks.Count > 4) break;
+                    foreach (ushort k in ks) Key(k, true); for (int i = ks.Count - 1; i >= 0; i--) Key(ks[i], false); break;
+                }
+            case "txt": TypeText(Str(o, "s")); break;
+        }
+    }
+
+    // ---------- "Allow?" ----------
+    static void Ask(string from)
+    {
+        if (!Enabled()) { SendText("{\"t\":\"reject\"}"); return; }
+        if (IsTrusted(from)) { Accept(from); return; }
+        Ui.BeginInvoke((MethodInvoker)delegate
+        {
+            Form f = new Form(); f.Text = "MeraPrint - Remote ki ijazat"; f.TopMost = true; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false;
+            f.StartPosition = FormStartPosition.CenterScreen; f.ClientSize = new Size(470, 220); f.Font = new Font("Segoe UI", 11f);
+            Label l = new Label(); l.Text = "\"" + from + "\" aapka ye PC door se chalana chahta hai.\n\nAllow karein?"; l.SetBounds(20, 15, 430, 80); l.Font = new Font("Segoe UI", 12f);
+            CheckBox cb = new CheckBox(); cb.Text = "Is device ko aage hamesha allow karo"; cb.SetBounds(20, 100, 430, 26);
+            Label c = new Label(); c.SetBounds(20, 128, 430, 22); c.ForeColor = Color.Gray;
+            Button yes = new Button(); yes.Text = "Haan, Allow"; yes.SetBounds(20, 158, 205, 44); yes.BackColor = Color.FromArgb(22, 163, 74); yes.ForeColor = Color.White; yes.FlatStyle = FlatStyle.Flat;
+            Button no = new Button(); no.Text = "Mana"; no.SetBounds(245, 158, 205, 44); no.BackColor = Color.FromArgb(220, 38, 38); no.ForeColor = Color.White; no.FlatStyle = FlatStyle.Flat;
+            bool answered = false; int left = 60;
+            System.Windows.Forms.Timer tm = new System.Windows.Forms.Timer(); tm.Interval = 1000;
+            tm.Tick += delegate { left--; c.Text = left + " second me apne aap Mana"; if (left <= 0) { tm.Stop(); f.Close(); } };
+            yes.Click += delegate { answered = true; tm.Stop(); if (cb.Checked) AddTrust(from); f.Close(); ThreadPool.QueueUserWorkItem(delegate { Accept(from); }); };
+            no.Click += delegate { answered = true; tm.Stop(); f.Close(); ThreadPool.QueueUserWorkItem(delegate { SendText("{\"t\":\"reject\"}"); }); };
+            f.FormClosed += delegate { tm.Stop(); if (!answered) ThreadPool.QueueUserWorkItem(delegate { SendText("{\"t\":\"reject\"}"); }); };
+            f.Controls.AddRange(new Control[] { l, cb, c, yes, no });
+            c.Text = left + " second me apne aap Mana";
+            f.Shown += delegate { f.Activate(); System.Media.SystemSounds.Exclamation.Play(); };
+            tm.Start(); f.Show();
+        });
+    }
+    static void Accept(string from)
+    {
+        viewer = from; active = true; lastFrame = null;
+        ShowBar(from);
+        SendText("{\"t\":\"accept\"}");
+        Note(from + " ab aapka PC chala raha hai", false);
+    }
+    static void EndSession(bool tellHost)
+    {
+        bool was = active; active = false;
+        foreach (ushort k in new List<ushort>(heldKeys)) Key(k, false); heldKeys.Clear();
+        foreach (string b in new List<string>(heldBtn)) Mouse(0, 0, 0, b == "R" ? 0x10u : b == "M" ? 0x40u : 0x4u); heldBtn.Clear();
+        HideBar();
+        if (tellHost && was) try { SendText("{\"t\":\"end\"}"); } catch { }
+    }
+
+    // ---------- laal patti ----------
+    static Form bar;
+    static void ShowBar(string from)
+    {
+        Ui.BeginInvoke((MethodInvoker)delegate
+        {
+            if (bar != null && !bar.IsDisposed) bar.Close();
+            Form f = new Form(); bar = f;
+            f.FormBorderStyle = FormBorderStyle.None; f.TopMost = true; f.ShowInTaskbar = false; f.BackColor = Color.FromArgb(185, 28, 28); f.Opacity = 0.92;
+            f.StartPosition = FormStartPosition.Manual; Rectangle wa = Screen.PrimaryScreen.WorkingArea; f.Size = new Size(500, 38); f.Location = new Point(wa.X + (wa.Width - 500) / 2, wa.Y);
+            Label l = new Label(); l.Text = "* " + from + " aapka PC chala raha hai"; l.ForeColor = Color.White; l.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold); l.SetBounds(10, 9, 360, 22);
+            Button x = new Button(); x.Text = "X  Band karo"; x.SetBounds(375, 5, 118, 28); x.BackColor = Color.White; x.FlatStyle = FlatStyle.Flat;
+            x.Click += delegate { ThreadPool.QueueUserWorkItem(delegate { EndSession(true); }); };
+            f.Controls.Add(l); f.Controls.Add(x); f.Show();
+        });
+    }
+    static void HideBar() { try { Ui.BeginInvoke((MethodInvoker)delegate { if (bar != null && !bar.IsDisposed) bar.Close(); bar = null; }); } catch { } }
+
+    // ---------- screen ----------
+    static System.Drawing.Imaging.ImageCodecInfo jpeg;
+    static byte[] Capture()
+    {
+        if (jpeg == null) foreach (System.Drawing.Imaging.ImageCodecInfo c in System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") jpeg = c;
+        Rectangle b = Screen.PrimaryScreen.Bounds;
+        using (Bitmap full = new Bitmap(b.Width, b.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb))
+        {
+            using (Graphics g = Graphics.FromImage(full)) { g.CopyFromScreen(b.X, b.Y, 0, 0, b.Size, CopyPixelOperation.SourceCopy); try { Cursors.Default.Draw(g, new Rectangle(Cursor.Position.X - b.X, Cursor.Position.Y - b.Y, 16, 16)); } catch { } }
+            int w = Math.Max(1, (int)(b.Width * scale)), h = Math.Max(1, (int)(b.Height * scale));
+            Bitmap img = full;
+            if (w != b.Width) { img = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format24bppRgb); using (Graphics g2 = Graphics.FromImage(img)) { g2.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear; g2.DrawImage(full, 0, 0, w, h); } }
+            using (MemoryStream ms = new MemoryStream())
+            {
+                ms.Write(BitConverter.GetBytes(b.Width), 0, 4); ms.Write(BitConverter.GetBytes(b.Height), 0, 4);
+                System.Drawing.Imaging.EncoderParameters ep = new System.Drawing.Imaging.EncoderParameters(1);
+                ep.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+                img.Save(ms, jpeg, ep);
+                if (img != full) img.Dispose();
+                return ms.ToArray();
+            }
+        }
+    }
+    static void Frame()
+    {
+        byte[] f = Capture();
+        for (int i = 0; i < 25 && active && lastFrame != null && f.Length == lastFrame.Length && Same(f, lastFrame); i++) { Thread.Sleep(120); f = Capture(); }
+        if (!active) return;
+        lastFrame = f;
+        Send(f, System.Net.WebSockets.WebSocketMessageType.Binary);
+    }
+    static bool Same(byte[] a, byte[] b) { for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
+
+    // ---------- mouse / keyboard ----------
+    static void SendOne(INPUT i) { SendInput(1, new INPUT[] { i }, System.Runtime.InteropServices.Marshal.SizeOf(typeof(INPUT))); }
+    static void Mouse(int dx, int dy, uint data, uint flags) { INPUT i = new INPUT(); i.type = 0; i.u.mi.dx = dx; i.u.mi.dy = dy; i.u.mi.mouseData = data; i.u.mi.dwFlags = flags; SendOne(i); }
+    static void Key(ushort vk, bool down)
+    {
+        if (vk == 0) return;
+        bool ext = (vk >= 0x21 && vk <= 0x28) || vk == 0x2D || vk == 0x2E || vk == 0x5B || vk == 0x5C || vk == 0x5D || vk == 0x6F || vk == 0x90 || vk == 0xA3 || vk == 0xA5 || vk == 0x2C;
+        INPUT i = new INPUT(); i.type = 1; i.u.ki.wVk = vk; i.u.ki.dwFlags = (down ? 0u : 0x2u) | (ext ? 0x1u : 0u); SendOne(i);
+    }
+    static void TypeText(string s)
+    {
+        foreach (char ch in s ?? "")
+        {
+            if (ch == '\n' || ch == '\r') { Key(0x0D, true); Key(0x0D, false); continue; }
+            foreach (bool down in new bool[] { true, false }) { INPUT i = new INPUT(); i.type = 1; i.u.ki.wVk = 0; i.u.ki.wScan = ch; i.u.ki.dwFlags = 0x4u | (down ? 0u : 0x2u); SendOne(i); }
+        }
     }
 }

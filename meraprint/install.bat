@@ -8,6 +8,8 @@ set "MPSELF=%~f0"
 set "DEST=%SystemDrive%\MeraPrint-Host"
 echo.
 echo   MeraPrint Host install ho raha hai: %DEST%
+echo   (c) 2027 Pankaj Kumar Jaiswal. All rights reserved.
+echo   Madad: Pankaj Kumar Jaiswal  +91 87708 82942  (WhatsApp / Call)
 echo.
 where node >nul 2>nul
 if errorlevel 1 if exist "%ProgramFiles%\nodejs\node.exe" set "PATH=%PATH%;%ProgramFiles%\nodejs"
@@ -29,7 +31,7 @@ if not exist "%ProgramFiles%\nodejs\node.exe" (
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:MPSELF); $m='#'+'==PS=='; $i=$t.LastIndexOf($m); Invoke-Expression $t.Substring($i)"
 if errorlevel 1 (
   echo.
-  echo   Install nahi hua - upar ki galti ka photo bhejiye.
+  echo   Install nahi hua - upar ki galti ka photo WhatsApp kijiye: Pankaj Kumar Jaiswal +91 87708 82942
   pause
   exit /b
 )

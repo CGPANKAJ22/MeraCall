@@ -36,6 +36,12 @@
   .file:last-child { border-bottom:0; }
   .file .n { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .file .x { border:0; background:none; font-size:18px; color:var(--mute); }
+  .pv { display:flex; gap:12px; align-items:center; padding:10px; border:1px solid var(--line); border-radius:12px; margin-top:8px; background:#fafbff; }
+  .pv .th { width:64px; height:84px; border-radius:8px; background:#eef2ff; display:grid; place-items:center; font-size:30px; overflow:hidden; flex-shrink:0; border:1px solid var(--line); }
+  .pv .th img { width:100%; height:100%; object-fit:cover; background:#fff; }
+  .pv .n { flex:1; min-width:0; } .pv .n b { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pv .ok { color:var(--green); font-size:13px; font-weight:600; }
+  .ready { background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; border-radius:10px; padding:10px 12px; margin-top:10px; font-weight:600; }
   .job { padding:10px 0; border-bottom:1px solid var(--line); }
   .job:last-child { border-bottom:0; }
   .bar { height:6px; background:#e5e7eb; border-radius:4px; overflow:hidden; margin-top:6px; }
@@ -131,7 +137,9 @@
         <b>📱 Phone ke HAR app me ye printers chahiye?</b>
         <div class="mute" style="margin:6px 0 10px">Gallery, PDF, WhatsApp, Chrome — kisi bhi app me ⋮ → Print → printer chuniye: Host ke printer dikhenge.</div>
         <button class="btn g" style="width:100%" onclick="A.openPrintSettings()">⚙️ Print service chalu karo</button>
-        <div class="mute" style="margin-top:8px">Khulne wali screen me <b>MeraPrint (PC ke printer)</b> → <b>ON</b>. Bas ek baar.</div>
+        <div class="mute" style="margin-top:8px">Khulne wali screen me <b>MeraPrint (PC ke printer)</b> → <b>ON</b>. Bas ek baar.<br>Samsung: Settings → Connections → More connection settings → Printing → MeraPrint → ON.</div>
+        <button class="btn" style="width:100%;margin-top:10px" onclick="A.testPrint && A.testPrint()">🧪 Phone ke Print se test karo</button>
+        <div class="mute" style="margin-top:6px">Print screen me upar printer wale dabbe ko dabao → <b>All printers / Sabhi printer</b> → yahan <b>(MeraPrint - …)</b> wale printer dikhne chahiye.</div>
       </div>
       <div class="card" id="pcClientCard" style="display:none">
         <b>💻 Is PC ke HAR software me ye printers chahiye?</b>
@@ -170,6 +178,20 @@
         <div id="fJobs"></div>
       </div>
       <div class="card">
+        <b>👥 Doosre jude device ko file bhejo</b> <span class="mute" id="pfPerm"></span>
+        <label>Kisko bhejna hai</label>
+        <select id="pfTo"></select>
+        <div id="pfList" style="margin-top:6px"></div>
+        <button class="btn" style="margin-top:8px;width:100%" onclick="$('pfInput').value='';$('pfInput').click()">📎 File chuno</button>
+        <input type="file" id="pfInput" multiple style="display:none">
+        <button class="btn p w" onclick="doPeerSend()">👥 Bhejo</button>
+        <div id="pfJobs"></div>
+      </div>
+      <div class="card">
+        <b>📥 Aapke liye aayi files</b> <span class="mute">(doosre device ne bheji)</span>
+        <div id="inbox" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
         <b>📥 PC se download</b> <span class="mute" id="fDlPerm"></span>
         <div class="mute" id="fPath" style="margin:8px 0"></div>
         <div id="fBrowse"></div>
@@ -180,12 +202,15 @@
     <div id="pRemote" style="display:none">
       <div class="card center">
         <div style="font-size:44px">🖥️</div>
-        <p>Host PC ki screen yahan dikhegi aur aap use chala sakoge.</p>
-        <button class="btn p w" onclick="openRemote()">▶️ Remote shuru karo</button>
+        <p>Kaunsa PC chalana hai? Chuno aur ▶️ dabao.</p>
+        <div id="rTargets" style="text-align:left"></div>
+        <div class="mute" style="text-align:left;margin-top:8px">Doosre jude PC tabhi dikhte hain jab un par <b>MeraPrint Client</b> chalu ho. Wahan "Allow?" poochha jayega.</div>
         <p class="mute" style="text-align:left">📱 Phone par: <b>tap</b> = click, <b>lamba dabao</b> = right-click, <b>ungli kheencho</b> = drag, <b>do ungli</b> = scroll, ✋ = screen sarkao (zoom ke baad).<br>💻 PC par: mouse aur keyboard seedhe chalte hain.</p>
       </div>
     </div>
   </section>
+  <div class="mute" style="text-align:center;margin:6px 0 4px">Host ya Client me koi dikkat? <b>Pankaj Kumar Jaiswal</b> — +91 87708 82942<br><a href="https://wa.me/918770882942?text=MeraPrint%20me%20madad%20chahiye" target="_blank" rel="noopener" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#16a34a;color:#fff;text-decoration:none;font-weight:600">💬 WhatsApp</a><a href="tel:+918770882942" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#0a7cff;color:#fff;text-decoration:none;font-weight:600">📞 Call</a></div>
+  <p class="mute" style="text-align:center;margin:18px 0 8px">© 2027 Pankaj Kumar Jaiswal. All rights reserved. Sarvadhikar surakshit.</p>
 </main>
 
 <!-- Remote screen -->
@@ -366,7 +391,7 @@ async function pair() {
     }
     say(user ? 'Login ho rahe hain...' : 'PIN jaanch rahe hain...');
     const r = user
-      ? await fetchT(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pass, name }) }, 20000)
+      ? await fetchT(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, pass, name, dkey: deviceKey() }) }, 20000)
       : await fetchT(base + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin, name }) }, 15000);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.err || 'Nahi jud paya');
@@ -444,8 +469,10 @@ function tab(t) {
     if (!sendList.length) { const n2 = sharedCount(); for (let i = 0; i < n2; i++) { try { const inf = JSON.parse(A.sharedInfo(i)); sendList.push({ name: inf.name, size: inf.size, mime: inf.mime, shared: i }); } catch (e) {} } }
     renderSend();
     if (cur.perms.download !== 'deny') browse(''); else $('fBrowse').innerHTML = '';
+    loadPeers(); loadInbox();
     return;
   }
+  if (t === 'remote') { n.style.display = 'none'; loadPeers(); return; }
   const p = cur.perms[t];
   n.style.display = p === 'allow' ? 'none' : '';
   n.textContent = p === 'deny' ? '⛔ Host PC ne is device ko ' + ({ print: 'print', scan: 'scan', remote: 'Remote' })[t] + ' ki ijazat nahi di hai. Host ke admin panel me badal sakte hain.'
@@ -456,7 +483,7 @@ function tab(t) {
   $('pcClientCard').style.display = t === 'print' && isWin && p !== 'deny' ? '' : 'none';
   if (isWin) $('pcClientLink').href = cur.base + '/MeraPrint-Client-Setup.bat';
   if (t === 'scan' && p !== 'deny') loadScanners();
-  if (t === 'print') renderFiles();
+  if (t === 'print') filesAdded(0);
 }
 
 // ---------------- Print ----------------
@@ -467,7 +494,7 @@ function takeShared() {
   for (let i = 0; i < n; i++) { try { const inf = JSON.parse(A.sharedInfo(i)); files.push({ name: inf.name || ('file' + i), size: inf.size || 0, mime: inf.mime, shared: i }); } catch (e) {} }
 }
 window.onShared = function () {
-  files = files.filter(f => f.shared == null); takeShared();
+  files = files.filter(f => f.shared == null); takeShared(); setTimeout(() => filesAdded(files.length), 400);
   if (cur && cur.base) tab('print'); else if (hosts.length === 1) openHost(0); else showHosts();
 };
 async function loadPrinters() {
@@ -479,13 +506,33 @@ async function loadPrinters() {
     const last = store.get('mp_printer_' + cur.h.hostId);
     s.innerHTML = l.length ? l.map(p => '<option value="' + esc(p.name) + '"' + ((last ? p.name === last : p.isDefault) ? ' selected' : '') + '>' + esc(p.name) + (p.isDefault ? ' ⭐' : '') + (p.offline ? ' (offline)' : '') + '</option>').join('') : '<option value="">Koi printer nahi mila</option>';
     s.dataset.base = cur.base;
+    store.set('mp_printers_' + cur.h.hostId, l);   // phone ki Print service turant dikha sake
   } catch (e) { s.innerHTML = '<option value="">✖ ' + esc(e.message) + '</option>'; }
 }
 function pickFiles() { $('pInput').value = ''; $('pInput').click(); }
-$('pInput').addEventListener('change', e => { for (const f of e.target.files) files.push({ name: f.name, size: f.size, file: f }); renderFiles(); });
+$('pInput').addEventListener('change', e => { let n = 0; for (const f of e.target.files) { files.push({ name: f.name, size: f.size, file: f, mime: f.type }); n++; } filesAdded(n); });
 function renderFiles() {
-  $('pFiles').innerHTML = files.length ? files.map((f, i) => '<div class="file"><span>' + icon(f.name) + '</span><span class="n">' + esc(f.name) + '</span><span class="mute">' + mb(f.size) + '</span><button class="x" onclick="files.splice(' + i + ',1);renderFiles()">✕</button></div>').join('')
+  $('pFiles').innerHTML = files.length ? files.map((f, i) => '<div class="pv"><div class="th">' + (f.thumb ? '<img src="' + f.thumb + '" alt="">' : icon(f.name)) + '</div>' +
+      '<div class="n"><b>' + esc(f.name) + '</b><div class="mute">' + mb(f.size) + (f.pages ? ' • ' + f.pages + ' page' : '') + (f.pvErr ? ' • ' + esc(f.pvErr) : '') + '</div>' +
+      '<div class="ok">✅ Print ke liye taiyaar</div></div><button class="x" onclick="files.splice(' + i + ',1);renderFiles()">✕</button></div>').join('') +
+      '<div class="ready">✅ ' + files.length + ' file print ke liye aa gayi — neeche settings dekho aur 🖨️ Print karo dabao</div>'
     : '<div class="mute">Koi file nahi chuni</div>';
+}
+// chhota preview: photo ka chhota roop, PDF ka pehla page (phone app me) + kitne page
+function preview(f) {
+  const isImg = /^image\//.test(f.mime || (f.file && f.file.type) || '') || /\.(jpe?g|png|gif|bmp|webp)$/i.test(f.name);
+  const isPdf = /pdf/.test(f.mime || (f.file && f.file.type) || '') || /\.pdf$/i.test(f.name);
+  const done = (r) => { try { const j = typeof r === 'string' ? JSON.parse(r || '{}') : r; if (j.img) f.thumb = j.img; if (j.pages) f.pages = j.pages; if (j.err) f.pvErr = j.err; } catch (e) {} renderFiles(); };
+  if (f.shared != null) { if (A && A.sharedPreview) setTimeout(() => done(A.sharedPreview(f.shared)), 0); return; }
+  if (!f.file) return;
+  if (isImg) { f.thumb = URL.createObjectURL(f.file); renderFiles(); return; }
+  if (isPdf && A && A.pdfPreviewB64 && f.size < 25 * 1048576) {
+    const fr = new FileReader(); fr.onload = () => done(A.pdfPreviewB64(String(fr.result).split(',')[1])); fr.readAsDataURL(f.file);
+  }
+}
+function filesAdded(n) {
+  renderFiles(); for (const f of files) if (!f.pvDone) { f.pvDone = true; preview(f); }
+  if (n) { toast('✅ ' + n + ' file print ke liye aa gayi'); setTimeout(() => $('pBtn').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300); }
 }
 function icon(n) { const e = (n.split('.').pop() || '').toLowerCase(); return e === 'pdf' ? '📕' : /^(jpe?g|png|gif|bmp|webp|heic|tiff?)$/.test(e) ? '🖼️' : /^(docx?|rtf|odt|txt)$/.test(e) ? '📝' : /^(xlsx?|csv|ods)$/.test(e) ? '📊' : /^(pptx?|odp)$/.test(e) ? '📽️' : '📄'; }
 
@@ -649,26 +696,105 @@ async function dl(path) {
   } catch (e) { row.set('✖ ' + e.message, 'error'); }
 }
 
+// ---------------- Ek Login ID = ek system: is system ki pehchaan ----------------
+function deviceKey() {
+  if (A && A.deviceKey) try { return 'a:' + A.deviceKey(); } catch (e) {}
+  // browser: aisi cheezein jo is PC + browser par har link (LAN / internet) me same rehti hain (version number hata kar)
+  const fp = [navigator.userAgent.replace(/[\d.]+/g, ''), navigator.platform, screen.width + 'x' + screen.height, screen.colorDepth,
+    (Intl.DateTimeFormat().resolvedOptions().timeZone || ''), navigator.language, navigator.hardwareConcurrency || '', navigator.deviceMemory || ''].join('|');
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < fp.length; i++) { const c = fp.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 'w:' + (h2 >>> 0).toString(16) + (h1 >>> 0).toString(16);
+}
+
+// ---------------- 👥 Aapas me: file + remote ----------------
+let peerCache = null;
+async function loadPeers() {
+  try { peerCache = await api('/api/peers'); } catch (e) { peerCache = { peers: [], perms: {} }; }
+  const pp = peerCache.perms || {}, peers = peerCache.peers || [];
+  // file bhejo: sab device
+  $('pfPerm').textContent = pp.pfile === 'deny' ? '⛔ ijazat nahi' : pp.pfile === 'ask' ? '❓ Host par Allow' : '';
+  $('pfTo').innerHTML = peers.length ? peers.map(x => '<option value="' + esc(x.id) + '">' + (x.online ? '🟢 ' : '⚪ ') + esc(x.name) + '</option>').join('') : '<option value="">Koi aur device juda nahi hai</option>';
+  // remote: Host PC + online PC client
+  const rows = [];
+  if (cur.perms.remote !== 'deny') rows.push({ id: 'host', name: '🖥️ ' + (cur.h.name || 'Host PC') + ' (Host)', ok: true });
+  if (pp.premote !== 'deny') for (const x of peers) if (x.pc) rows.push({ id: x.id, name: '💻 ' + x.name + (x.busy ? ' (abhi koi chala raha hai)' : ''), ok: !x.busy });
+  $('rTargets').innerHTML = rows.length ? rows.map(r => '<button class="btn ' + (r.id === 'host' ? 'p' : 'g') + '" style="width:100%;margin-top:8px;justify-content:flex-start" ' + (r.ok ? '' : 'disabled ') +
+    'data-t="' + esc(r.id) + '" onclick="openRemote(this.dataset.t)">▶️ ' + esc(r.name) + '</button>').join('') : '<div class="mute">Remote ki ijazat nahi hai.</div>';
+}
+let peerList = [];
+$('pfInput').addEventListener('change', e => { for (const f of e.target.files) peerList.push({ name: f.name, size: f.size, file: f }); renderPeerList(); });
+function renderPeerList() {
+  $('pfList').innerHTML = peerList.map((f, i) => '<div class="file"><span>' + icon(f.name) + '</span><span class="n">' + esc(f.name) + '</span><span class="mute">' + mb(f.size) + '</span><button class="x" onclick="peerList.splice(' + i + ',1);renderPeerList()">✕</button></div>').join('');
+}
+async function doPeerSend() {
+  const to = $('pfTo').value;
+  if (!to) return toast('Kisko bhejna hai, chuniye');
+  if (!peerList.length) return toast('Pehle file chuniye');
+  const list = peerList.splice(0); renderPeerList();
+  for (const f of list) {
+    const row = jobRow(f.name, 'pfJobs');
+    try {
+      const r = await upload(f.file, f.name, {}, p => row.set('Bhej rahe hain... ' + Math.round(p * 100) + '%', '', p), '/api/peer-send?to=' + encodeURIComponent(to));
+      row.set(r.msg || '✅ Bhej di', 'done');
+    } catch (e) { row.set('✖ ' + e.message, 'error'); }
+  }
+}
+async function loadInbox() {
+  let l = []; try { l = await api('/api/peer-inbox'); } catch (e) {}
+  $('inbox').innerHTML = l.length ? l.map(x => '<div class="file"><span>' + icon(x.name) + '</span><span class="n">' + esc(x.name) + '<div class="mute">' + esc(x.fromName) + ' se • ' + mb(x.size) + '</div></span>' +
+    '<button class="btn g" style="padding:6px 10px" data-id="' + x.id + '" onclick="inboxGet(this.dataset.id)">⬇️</button><button class="x" data-id="' + x.id + '" onclick="inboxDel(this.dataset.id)">🗑️</button></div>').join('')
+    : '<div class="mute">Abhi kuch nahi aaya</div>';
+}
+async function inboxGet(id) {
+  try {
+    const r = await api('/api/peer-get', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+    const url = cur.base + '/dl/' + r.ticket;
+    if (A && A.download) { A.download(url, r.name); toast('⬇️ Download — Download/MeraPrint'); }
+    else { const a = document.createElement('a'); a.href = url; a.download = r.name; document.body.appendChild(a); a.click(); a.remove(); }
+  } catch (e) { toast('✖ ' + e.message); }
+}
+async function inboxDel(id) { try { await api('/api/peer-del', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }); } catch (e) {} loadInbox(); }
+
+// ---------------- PC client se "Browser me kholo" (ek baar ka ticket) ----------------
+async function ticketLogin() {
+  const m = /[#&]mpt=([a-f0-9]{48})/.exec(location.hash);
+  if (!m || !sameOrigin().length) return false;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const r = await fetchT(location.origin + '/api/ticket-login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket: m[1] }) }, 15000);
+    const j = await r.json();
+    if (!r.ok) { alert(j.err || 'Link purana ho gaya'); return false; }
+    hosts = hosts.filter(x => x.hostId !== j.hostId);
+    hosts.push({ hostId: j.hostId, name: j.name, token: j.token, lan: j.lan || [], url: j.url || '', manual: location.origin.indexOf('trycloudflare') > 0 ? '' : location.origin, gh: j.gh || '', fb: j.fb || '', user: j.user || '' });
+    saveHosts(); openHost(hosts.length - 1); return true;
+  } catch (e) { alert('Login nahi hua: ' + e.message); return false; }
+}
+
 // ---------------- Remote Desktop ----------------
 let ws = null, zoom = 1, pan = false, rightNext = false, keysOn = false;
 const cv = $('rc'), ctx = cv.getContext('2d'), wrap = $('rWrap');
 const Q = { low: { scale: 0.5, q: 35 }, med: { scale: 0.7, q: 50 }, high: { scale: 0.9, q: 65 }, best: { scale: 1, q: 80 } };
 const rsend = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 function rmsg(t) { $('rMsg').style.display = t ? '' : 'none'; $('rMsg').textContent = t || ''; }
-function openRemote() {
+let rTarget = 'host';
+function openRemote(target) {
   if (!cur || !cur.base) return;
-  if (cur.perms.remote === 'deny') return toast('Remote ki ijazat nahi hai');
+  rTarget = target || 'host';
+  if (rTarget === 'host' && cur.perms.remote === 'deny') return toast('Remote ki ijazat nahi hai');
   $('remote').classList.add('on'); rmsg('Jud rahe hain...');
   if (A && A.keepAwake) A.keepAwake(true);
   if (cur.base.indexOf('trycloudflare') > 0 && !store.get('mp_q')) $('rQ').value = 'low'; else $('rQ').value = store.get('mp_q') || 'med';
   const sock = new WebSocket(cur.base.replace(/^http/, 'ws') + '/ws');
   ws = sock; sock.binaryType = 'arraybuffer';
-  sock.onopen = () => sock.send(JSON.stringify({ t: 'auth', token: cur.h.token }));
+  sock.onopen = () => sock.send(JSON.stringify({ t: 'auth', token: cur.h.token, target: rTarget }));
   sock.onmessage = e => {
     if (sock !== ws) return;
     if (typeof e.data !== 'string') return onFrame(e.data);
     let o; try { o = JSON.parse(e.data); } catch (x) { return; }
-    if (o.t === 'wait') rmsg(cur.perms.remote === 'ask' ? '⏳ Host PC par "Allow" ka intezaar...' : o.msg);
+    if (o.t === 'wait') rmsg('⏳ ' + o.msg);
     else if (o.t === 'ok') { rmsg('Screen aa rahi hai...'); setQ(); rsend({ t: 'next' }); cv.focus(); }
     else if (o.t === 'err') { rmsg('✖ ' + o.msg); if (o.unpair) { sock.close(); unpaired(); closeRemote(); } }
   };
@@ -793,9 +919,12 @@ for (const b of document.querySelectorAll('#rKeys button')) b.addEventListener('
 
 // ---------------- Start ----------------
 takeShared();
-if (sharedCount() && hosts.length === 1) openHost(0);
-else if (!hosts.length && sameOrigin().length) showAdd();
-else showHosts();
+ticketLogin().then(done => {
+  if (done) return;
+  if (sharedCount() && hosts.length === 1) openHost(0);
+  else if (!hosts.length && sameOrigin().length) showAdd();
+  else showHosts();
+});
 </script>
 </body>
 </html>

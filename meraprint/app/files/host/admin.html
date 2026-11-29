@@ -65,14 +65,14 @@
 
   <section class="card wide">
     <h2>👤 Login ID / Password — har client ka apna (sabse aasaan)</h2>
-    <div class="mute" style="margin-bottom:8px">Client kisi bhi PC / phone / link se isi ID-password se login kare — ijazat yahin wali milegi, baar-baar dena nahi padega.</div>
+    <div class="mute" style="margin-bottom:8px">🔒 <b>Ek Login ID = sirf ek system.</b> Jis PC / phone se pehli baar login hoga, ID usi par lock. Doosre system ke liye nayi ID banaiye, ya "🔓 Device chhudao".<br>👥 Aapas me file / remote = jude devices ek-doosre ko file bhej sakein / ek-doosre ka PC chala sakein (jis PC ko chalana hai, us par bhi "Allow?" aata hai).</div>
     <div class="row" style="margin-bottom:10px">
       <input id="nuUser" placeholder="Login ID (jaise ramesh)" style="padding:8px;border:1px solid #e5e7eb;border-radius:8px;font:inherit">
       <input id="nuPass" placeholder="Password (6+ akshar)" style="padding:8px;border:1px solid #e5e7eb;border-radius:8px;font:inherit">
       <button class="p" onclick="addUser()">➕ Login banao</button>
     </div>
     <table>
-      <thead><tr><th>Login ID</th><th>Aakhri baar</th><th>🖨️ Print</th><th>📠 Scan</th><th>🖥️ Remote</th><th>📤 File bhejna</th><th>📥 Download</th><th></th></tr></thead>
+      <thead><tr><th>Login ID</th><th>Aakhri baar</th><th>🖨️ Print</th><th>📠 Scan</th><th>🖥️ Remote</th><th>📤 File bhejna</th><th>📥 Download</th><th>👥 Aapas me file</th><th>👥 Aapas me remote</th><th></th></tr></thead>
       <tbody id="users"></tbody>
     </table>
   </section>
@@ -81,10 +81,10 @@
     <h2>📱 Jude hue devices — kaun kya kar sakta hai</h2>
     <div class="mute" style="margin-bottom:8px">✅ Seedha = bina poochhe &nbsp; ❓ Poochho = har baar is PC par "Allow?" aayega &nbsp; ⛔ Mana = bilkul nahi</div>
     <table>
-      <thead><tr><th>Device</th><th>Aakhri baar</th><th>🖨️ Print</th><th>📠 Scan</th><th>🖥️ Remote</th><th>📤 File bhejna</th><th>📥 Download</th><th></th></tr></thead>
+      <thead><tr><th>Device</th><th>Aakhri baar</th><th>🖨️ Print</th><th>📠 Scan</th><th>🖥️ Remote</th><th>📤 File bhejna</th><th>📥 Download</th><th>👥 Aapas me file</th><th>👥 Aapas me remote</th><th></th></tr></thead>
       <tbody id="devs"></tbody>
       <tfoot><tr style="background:#f9fafb"><td><b>Naye device</b><div class="mute">jodte hi ye milega</div></td><td></td>
-        <td id="d_print"></td><td id="d_scan"></td><td id="d_remote"></td><td id="d_send"></td><td id="d_download"></td><td></td></tr></tfoot>
+        <td id="d_print"></td><td id="d_scan"></td><td id="d_remote"></td><td id="d_send"></td><td id="d_download"></td><td id="d_pfile"></td><td id="d_premote"></td><td></td></tr></tfoot>
     </table>
   </section>
 
@@ -96,9 +96,10 @@
     <h2>📜 Log</h2>
     <pre id="log"></pre>
   </section>
+  <section class="wide" style="grid-column:1/-1"><div class="mute" style="text-align:center;margin:6px 0 4px">Host ya Client me koi dikkat? <b>Pankaj Kumar Jaiswal</b> — +91 87708 82942<br><a href="https://wa.me/918770882942?text=MeraPrint%20me%20madad%20chahiye" target="_blank" rel="noopener" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#16a34a;color:#fff;text-decoration:none;font-weight:600">💬 WhatsApp</a><a href="tel:+918770882942" style="display:inline-block;margin:8px 6px 0;padding:8px 14px;border-radius:10px;background:#0a7cff;color:#fff;text-decoration:none;font-weight:600">📞 Call</a></div><p class="mute" style="text-align:center;margin:18px 0 8px">© 2027 Pankaj Kumar Jaiswal. All rights reserved. Sarvadhikar surakshit.</p></section>
 </main>
 <script>
-const KINDS = ['print', 'scan', 'remote', 'send', 'download'];
+const KINDS = ['print', 'scan', 'remote', 'send', 'download', 'pfile', 'premote'];
 const LBL = { allow: '✅ Seedha', ask: '❓ Poochho', deny: '⛔ Mana' };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ago = t => { if (!t) return '—'; const s = (Date.now() - t) / 1000; if (s < 90) return 'abhi'; if (s < 3600) return Math.round(s / 60) + ' min pehle'; if (s < 86400) return Math.round(s / 3600) + ' ghante pehle'; return Math.round(s / 86400) + ' din pehle'; };
@@ -120,6 +121,7 @@ async function addUser() {
   document.getElementById('nuUser').value = ''; document.getElementById('nuPass').value = ''; lastSig = ''; load();
 }
 function userPass(u) { const pw = prompt('"' + u + '" ka naya password (6+ akshar).\nIs ID ke sab purane login band ho jayenge:'); if (pw) post('/a/user-pass', { user: u, pass: pw }); }
+function userUnbind(u) { if (confirm('"' + u + '" ko abhi wale system se chhuda dein?\nAgli baar jis system se login hoga, ID usi par lock ho jayegi.')) post('/a/user-unbind', { user: u }); }
 function userDel(u) { if (confirm('Login "' + u + '" hata dein? Is ID se jude sab device kat jayenge.')) post('/a/user-del', { user: u }); }
 async function load() {
   let s; try { s = await (await fetch('/a/state')).json(); } catch (e) { document.getElementById('conn').innerHTML = '<b style="color:red">Host band hai — START-HOST.bat chalaiye</b>'; return; }
@@ -148,17 +150,18 @@ async function load() {
   const sig = JSON.stringify([s.devices, s.defaults, s.users]);
   if (sig !== lastSig && !(document.activeElement && document.activeElement.tagName === 'SELECT')) {
     lastSig = sig;
-    document.getElementById('users').innerHTML = (s.users || []).length ? s.users.map(u => '<tr><td><b>' + esc(u.user) + '</b><div class="mute">' + u.devices + ' device</div></td><td class="mute">' + ago(u.lastSeen) + '</td>' +
+    document.getElementById('users').innerHTML = (s.users || []).length ? s.users.map(u => '<tr><td><b>' + esc(u.user) + '</b>' + (u.online ? ' <span style="color:var(--green)">●</span>' : '') +
+      '<div class="mute">' + (u.bound ? '🔒 ' + esc(u.bound.name) : '🔓 abhi kisi system par nahi') + '</div></td><td class="mute">' + ago(u.lastSeen) + '</td>' +
       KINDS.map(k => '<td>' + sel('user:' + u.user, k, u.perms[k]) + '</td>').join('') +
-      '<td class="row"><button data-u="' + esc(u.user) + '" onclick="userPass(this.dataset.u)">🔁 Password</button><button data-u="' + esc(u.user) + '" onclick="userDel(this.dataset.u)">🗑️</button></td></tr>').join('')
-      : '<tr><td colspan="8" class="mute">Abhi koi login nahi. Upar Login ID + Password daal kar banaiye.</td></tr>';
+      '<td class="row">' + (u.bound ? '<button data-u="' + esc(u.user) + '" onclick="userUnbind(this.dataset.u)" title="Ye ID kisi naye system par lag sake">🔓 Device chhudao</button>' : '') + '<button data-u="' + esc(u.user) + '" onclick="userPass(this.dataset.u)">🔁 Password</button><button data-u="' + esc(u.user) + '" onclick="userDel(this.dataset.u)">🗑️</button></td></tr>').join('')
+      : '<tr><td colspan="10" class="mute">Abhi koi login nahi. Upar Login ID + Password daal kar banaiye.</td></tr>';
     document.getElementById('devs').innerHTML = s.devices.length ? s.devices.map(d => '<tr><td><b>' + esc(d.name) + '</b>' +
       (d.remote ? ' <span class="live">● Remote chal raha</span>' : '') + '</td><td class="mute">' + ago(d.lastSeen) + '</td>' +
-      (d.user ? '<td colspan="5" class="mute">👤 Login <b>' + esc(d.user) + '</b> wali ijazat (upar badliye)</td>' : KINDS.map(k => '<td>' + sel(d.id, k, d.perms[k]) + '</td>').join('')) +
+      (d.user ? '<td colspan="7" class="mute">👤 Login <b>' + esc(d.user) + '</b> wali ijazat (upar badliye)</td>' : KINDS.map(k => '<td>' + sel(d.id, k, d.perms[k]) + '</td>').join('')) +
       '<td class="row"><button onclick="renDev(\'' + d.id + '\')">✏️</button>' +
       (d.remote ? '<button class="r" onclick="post(\'/a/kick\',{id:\'' + d.id + '\'})">Remote band</button>' : '') +
       '<button onclick="if(confirm(\'Is device ko hata dein? Dobara PIN se jodna padega.\'))post(\'/a/remove\',{id:\'' + d.id + '\'})">🗑️</button></td></tr>').join('')
-      : '<tr><td colspan="8" class="mute">Abhi koi device nahi juda. Phone ki MeraPrint app me Host ID + PIN daaliye.</td></tr>';
+      : '<tr><td colspan="10" class="mute">Abhi koi device nahi juda. Phone ki MeraPrint app me Host ID + PIN daaliye.</td></tr>';
     for (const k of KINDS) document.getElementById('d_' + k).innerHTML = sel('defaults', k, s.defaults[k]);
   }
   const ST = { approval: '⏳ ijazat', printing: '🖨️ chal raha', scanning: '📠 chal raha', done: '✅', error: '✖', denied: '⛔' };

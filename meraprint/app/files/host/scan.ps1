@@ -1,4 +1,5 @@
-﻿# MeraPrint: Windows ke WIA se scanner chalata hai (kuch install nahi).
+﻿# © 2027 Pankaj Kumar Jaiswal. All rights reserved.
+# MeraPrint: Windows ke WIA se scanner chalata hai (kuch install nahi).
 # host.js chalata hai:
 #   MP_LIST=1                      -> scanners ki list (JSON)
 #   MP_SCANNER, MP_DPI, MP_MODE (color|gray|bw), MP_OUT -> scan karke JPG

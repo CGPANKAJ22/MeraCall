@@ -1,4 +1,4 @@
-// MeraPrint Host — Built for Pankaj Jaiswal (MeraCall parivaar)
+// MeraPrint Host — © 2027 Pankaj Kumar Jaiswal. All rights reserved.
 //
 // Is PC ko "Host" banata hai:
 //   🖨️ Print  — phone / doosre PC se file aaye, yahan ke printer par chhape
@@ -61,6 +61,9 @@ function inShare(rel) {
 }
 const MIME = { '.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8', '.zip': 'application/zip', '.apk': 'application/vnd.android.package-archive', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 const tickets = new Map();   // download ticket -> {file, name, until}
+const webTickets = new Map();   // PC client -> browser ek-baar login
+const PEER = path.join(DATA, 'peer');   // aapas ki files: peer/<lene wala device>/
+fs.mkdirSync(PEER, { recursive: true });
 
 function readJson(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } }
 
@@ -74,7 +77,7 @@ function log(...a) {
 
 // ---------------- State (devices, PIN) ----------------
 const STATE_PATH = path.join(DATA, 'state.json');
-const KINDS = ['print', 'scan', 'remote', 'send', 'download'];
+const KINDS = ['print', 'scan', 'remote', 'send', 'download', 'pfile', 'premote'];
 const PERMS = ['allow', 'ask', 'deny'];
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function randCode(n) { const b = crypto.randomBytes(n); let s = ''; for (let i = 0; i < n; i++) s += ALPH[b[i] % ALPH.length]; return s; }
@@ -87,7 +90,7 @@ if (!state.pin) state.pin = newPin();
 if (!state.devices) state.devices = {};
 if (!state.defaults) state.defaults = {};
 if (!state.fbKey) state.fbKey = crypto.randomBytes(24).toString('hex');   // is Host ki apni chabi (Firebase me sirf yahi apna pata badal sake)
-for (const k of KINDS) if (!state.defaults[k]) state.defaults[k] = 'ask';
+for (const k of KINDS) if (!state.defaults[k]) state.defaults[k] = (k === 'pfile' || k === 'premote') ? 'allow' : 'ask';
 let saveTimer = null;
 function save(now) {
   clearTimeout(saveTimer);
@@ -126,7 +129,7 @@ let pinFails = 0, pinLockUntil = 0;
 // ---------------- Approvals (❓ har baar poochho) ----------------
 const pending = new Map();     // id -> {id, deviceId, deviceName, kind, text, ts, done}
 let pendSeq = 1;
-const KIND_TXT = { print: 'print karna', scan: 'scan karna', remote: 'ye PC door se chalana (Remote)', send: 'is PC par file bhejna', download: 'is PC se file download karna' };
+const KIND_TXT = { print: 'print karna', scan: 'scan karna', remote: 'ye PC door se chalana (Remote)', send: 'is PC par file bhejna', download: 'is PC se file download karna', pfile: 'doosre device ko file bhejna', premote: 'doosre PC ko door se chalana' };
 function approve(dev, kind, detail) {
   const perm = permsOf(dev.id)[kind] || 'ask';
   if (perm === 'allow') return Promise.resolve(true);
@@ -350,6 +353,8 @@ function cleanJob(j, all) {
 setInterval(() => {
   for (const [id, j] of jobs) if (Date.now() - j.ts > 3600000) { cleanJob(j, true); jobs.delete(id); }
   for (const [t, v] of tickets) if (v.until < Date.now()) tickets.delete(t);
+  for (const [t, v] of webTickets) if (v.until < Date.now()) webTickets.delete(t);
+  try { for (const d of fs.readdirSync(PEER)) for (const f of fs.readdirSync(path.join(PEER, d))) { const fp = path.join(PEER, d, f); if (Date.now() - fs.statSync(fp).mtimeMs > 7 * 86400000) fs.rmSync(fp, { force: true }); } } catch (e) {}
   for (const f of fs.readdirSync(JOBS)) { try { const st = fs.statSync(path.join(JOBS, f)); if (Date.now() - st.mtimeMs > 7200000) fs.rmSync(path.join(JOBS, f), { force: true }); } catch (e) {} }
 }, 600000);
 
@@ -363,6 +368,55 @@ function kickRemote(deviceId) {
   for (const s of [...sessions]) if (!deviceId || s.dev && s.dev.id === deviceId) { try { s.ws.sendJson({ t: 'err', msg: 'Host PC ne Remote band kar diya' }); } catch (e) {} s.ws.close(); }
 }
 const VK_OK = n => Number.isInteger(n) && n > 0 && n < 256;
+// ---------------- 👥 Aapas me Remote: PC client "agent" ki tarah Host se juda rehta hai, Host beech me relay ----------------
+const agents = new Map();   // deviceId -> { ws, dev, viewer }
+function dropAgent(id) { const a = agents.get(id); if (a) { try { a.ws.close(); } catch (e) {} agents.delete(id); } }
+function agentSession(ws) {
+  let me = null;
+  const authTimer = setTimeout(() => { if (!me) ws.close(); }, 15000);
+  ws.on('close', () => {
+    clearTimeout(authTimer);
+    if (me && agents.get(me.dev.id) === me) {
+      agents.delete(me.dev.id);
+      if (me.viewer) { me.viewer.ws.sendJson({ t: 'err', msg: me.dev.name + ' ka PC client band ho gaya' }); me.viewer.ws.close(); }
+    }
+  });
+  ws.on('message', (m, isText) => {
+    if (!isText) { if (me && me.viewer && me.viewer.ok) { me.viewer.ws.send(m); } return; }   // screen frame -> dekhne wale ko
+    let o; try { o = JSON.parse(m); } catch (e) { return; }
+    if (!me) {
+      if (o.t !== 'agent') return ws.close();
+      const dev = deviceByToken(o.token);
+      if (!dev) { ws.sendJson({ t: 'err', unpair: true }); return ws.close(); }
+      clearTimeout(authTimer);
+      dropAgent(dev.id);
+      me = { ws, dev, viewer: null }; agents.set(dev.id, me); touch(dev);
+      ws.sendJson({ t: 'ok', name: dev.name });
+      return;
+    }
+    if (o.t === 'ping') { touch(me.dev); return; }
+    const v = me.viewer; if (!v) return;
+    if (o.t === 'accept' && !v.ok) { v.ok = true; log('👥 Remote shuru: ' + v.dev.name + ' -> ' + me.dev.name); v.ws.sendJson({ t: 'ok' }); }
+    else if (o.t === 'reject') { v.ws.sendJson({ t: 'err', msg: me.dev.name + ' ne mana kar diya' }); v.ws.close(); }
+    else if (o.t === 'end') { v.ws.sendJson({ t: 'err', msg: me.dev.name + ' ne Remote band kar diya' }); v.ws.close(); }
+    else if (o.t === 'err') v.ws.sendJson({ t: 'err', msg: String(o.msg || '').slice(0, 200), soft: true });
+  });
+}
+async function peerViewer(ws, dev, target, s) {
+  const perm = permsOf(dev.id).premote;
+  if (perm === 'deny') { ws.sendJson({ t: 'err', msg: 'Doosre PC chalane ki ijazat nahi hai' }); return ws.close(); }
+  const ag = agents.get(target);
+  if (!ag) { ws.sendJson({ t: 'err', msg: 'Wo PC abhi online nahi hai (us par MeraPrint Client chalu hona chahiye)' }); return ws.close(); }
+  if (ag.viewer) { ws.sendJson({ t: 'err', msg: 'Us PC ko abhi koi aur chala raha hai' }); return ws.close(); }
+  if (perm === 'ask') { ws.sendJson({ t: 'wait', msg: 'Host PC se ijazat...' }); if (!await approve(dev, 'premote', 'Kisko: ' + ag.dev.name)) { ws.sendJson({ t: 'err', msg: 'Host PC ne mana kiya' }); return ws.close(); } }
+  if (agents.get(target) !== ag || ag.viewer) { ws.sendJson({ t: 'err', msg: 'Wo PC abhi uplabdh nahi' }); return ws.close(); }
+  const v = { ws, dev, ok: false }; ag.viewer = v; s.peer = ag;
+  ws.sendJson({ t: 'wait', msg: ag.dev.name + ' par "Allow" ka intezaar...' });
+  ag.ws.sendJson({ t: 'req', from: dev.name });
+  const tm = setTimeout(() => { if (!v.ok) { ws.sendJson({ t: 'err', msg: ag.dev.name + ' ne jawab nahi diya' }); ws.close(); } }, 75000);
+  ws.on('close', () => { clearTimeout(tm); if (ag.viewer === v) { ag.viewer = null; try { ag.ws.sendJson({ t: 'end' }); } catch (e) {} if (v.ok) log('👥 Remote band: ' + dev.name + ' -> ' + ag.dev.name); } });
+}
+
 function remoteSession(ws, req) {
   const s = { ws, ok: false, dev: null, want: false, busy: false, last: null, scale: 0.75, q: 55 };
   sessions.add(s);
@@ -397,6 +451,7 @@ function remoteSession(ws, req) {
       const dev = deviceByToken(o.token);
       if (!dev) { ws.sendJson({ t: 'err', msg: 'Ye device ab is PC se juda nahi hai. Dobara jodiye.', unpair: true }); return ws.close(); }
       s.dev = dev; touch(dev); clearTimeout(authTimer);
+      if (o.target && o.target !== 'host') { sessions.delete(s); return peerViewer(ws, dev, String(o.target), s); }   // doosra jude PC
       ws.sendJson({ t: 'wait', msg: 'Host PC se ijazat...' });
       const ok = await approve(dev, 'remote', '');
       if (!ok) { ws.sendJson({ t: 'err', msg: 'Host PC ne Remote ki ijazat nahi di.' }); return ws.close(); }
@@ -405,6 +460,11 @@ function remoteSession(ws, req) {
       s.ok = true; log('🖥️ Remote shuru: ' + dev.name);
       updateIndicator();
       ws.sendJson({ t: 'ok' });
+      return;
+    }
+    if (s.peer) {   // doosre PC ka remote: sab kuch agent ko aage
+      const v = s.peer.viewer;
+      if (v && v.ws === ws && v.ok && ['next', 'q', 'm', 'b', 'w', 'k', 'combo', 'txt'].includes(o.t)) s.peer.ws.send(JSON.stringify(o));
       return;
     }
     if (!s.ok) return;
@@ -541,8 +601,21 @@ async function handle(req, res) {
     }
     loginFails.delete(u);
     const name = String(b.name || 'Device').replace(/[\r\n"<>]/g, '').slice(0, 40) || 'Device';
-    // isi ID + isi device naam ka purana entry ho to wahi dobara (nayi line nahi banegi)
-    let id = Object.keys(state.devices).find(k => state.devices[k].user === u && state.devices[k].name === name + ' [' + u + ']');
+    // ---- Ek Login ID = ek hi system ----
+    const dk = String(b.dkey || '').slice(0, 200), dkh = dk ? sha('dk:' + dk) : '';
+    const usr = state.users[u];
+    if (usr.bound && usr.bound.key && usr.bound.key !== dkh) {
+      log('⛔ ' + u + ': doosre system se login roka (' + name + ') — ye ID "' + usr.bound.name + '" par lock hai');
+      return send(res, 403, { err: 'Ye Login ID pehle se doosre system "' + usr.bound.name + '" par judi hai. Ek ID sirf ek system par chalti hai — Host wale se "Device chhudao" karwaiye ya nayi ID lijiye.' });
+    }
+    if (!usr.bound || !usr.bound.key) {
+      if (!dkh) return send(res, 400, { err: 'Purana app — naya update lagaiye' });
+      usr.bound = { key: dkh, name, at: Date.now() };
+      for (const k in state.devices) if (state.devices[k].user === u) { kickRemote(k); dropAgent(k); delete state.devices[k]; }   // purane doosre system band
+      log('🔒 ' + u + ' ab sirf "' + name + '" par chalegi');
+    }
+    // is ID ka ek hi device entry
+    let id = Object.keys(state.devices).find(k => state.devices[k].user === u);
     const token = crypto.randomBytes(32).toString('hex');
     if (!id) id = crypto.randomBytes(6).toString('hex');
     const old = state.devices[id] || { created: Date.now() };
@@ -552,6 +625,18 @@ async function handle(req, res) {
     save(true);
     log('🔑 Login: ' + u + ' (' + name + ')');
     return send(res, 200, { ok: true, token, deviceId: id, hostId: state.hostId, name: cfg.hostName, lan: lanUrls(), url: publicUrl, gh: GH_REPO, fb: FB, user: u });
+  }
+
+  // PC client -> "Browser me kholo": ek baar ka ticket, usi system ke naam par browser login (naya device nahi)
+  if (req.method === 'POST' && p === '/api/ticket-login') {
+    let b; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) { return send(res, 400, { err: 'galat request' }); }
+    const t = webTickets.get(String(b.ticket || ''));
+    webTickets.delete(String(b.ticket || ''));
+    if (!t || t.until < Date.now() || !state.devices[t.dev]) return send(res, 403, { err: 'Link purana ho gaya — PC client se dobara "Browser me kholo" dabaiye' });
+    const d = state.devices[t.dev], token = crypto.randomBytes(32).toString('hex');
+    d.tokenHashes = (d.tokenHashes || (d.tokenHash ? [d.tokenHash] : [])).concat(sha(token)).slice(-5); delete d.tokenHash; save(true);
+    log('🌐 Browser login (PC client se): ' + d.name);
+    return send(res, 200, { ok: true, token, deviceId: t.dev, hostId: state.hostId, name: cfg.hostName, lan: lanUrls(), url: publicUrl, gh: GH_REPO, fb: FB, user: d.user || '' });
   }
 
   if (req.method === 'POST' && p === '/api/pair') {
@@ -601,6 +686,55 @@ async function handle(req, res) {
 
   if (req.method === 'GET' && p === '/api/me') return send(res, 200, { name: dev.name, host: cfg.hostName, hostId: state.hostId, perms: myPerms, lan: lanUrls(), url: publicUrl, gh: GH_REPO, fb: FB });
   if (req.method === 'GET' && p === '/api/client') return send(res, 200, { ver: clientVer() });
+  if (req.method === 'POST' && p === '/api/web-ticket') {
+    const t = crypto.randomBytes(24).toString('hex');
+    webTickets.set(t, { dev: dev.id, until: Date.now() + 120000 });
+    return send(res, 200, { ticket: t });
+  }
+
+  // ---------- 👥 Aapas me: jude devices ki list ----------
+  if (req.method === 'GET' && p === '/api/peers') {
+    const list = Object.entries(state.devices).filter(([id]) => id !== dev.id).map(([id, d]) => ({
+      id, name: d.name, online: agents.has(id) || (Date.now() - (d.lastSeen || 0) < 3 * 60000), pc: agents.has(id), busy: agents.has(id) && !!agents.get(id).viewer
+    })).sort((a, b) => (b.pc - a.pc) || (b.online - a.online) || a.name.localeCompare(b.name));
+    return send(res, 200, { me: dev.id, perms: { pfile: myPerms.pfile, premote: myPerms.premote }, peers: list });
+  }
+  // ---------- 👥 Aapas me file ----------
+  if (req.method === 'PUT' && p === '/api/peer-send') {
+    if (myPerms.pfile === 'deny') return send(res, 403, { err: 'Doosre device ko file bhejne ki ijazat nahi hai' });
+    const to = String(u.searchParams.get('to') || '');
+    if (!state.devices[to] || to === dev.id) return send(res, 404, { err: 'Wo device nahi mila' });
+    let name = 'file';
+    try { name = decodeURIComponent(String(req.headers['x-name'] || 'file')).replace(/[\\/:*?"<>|\r\n]/g, '_').replace(/^\.+/, '').slice(0, 150) || 'file'; } catch (e) {}
+    const fid = crypto.randomBytes(9).toString('hex'), dir = path.join(PEER, to);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = path.join(dir, fid + '.part');
+    let size; try { size = await saveBody(req, tmp, cfg.maxUploadMB * 1048576 * 4); } catch (e) { return send(res, 413, { err: 'File bahut badi hai' }); }
+    if (myPerms.pfile === 'ask') {
+      const ok = await approve(dev, 'pfile', 'Kisko: ' + state.devices[to].name + '\nFile: ' + name);
+      if (!ok) { fs.rm(tmp, { force: true }, () => {}); return send(res, 403, { err: 'Host PC ne mana kiya' }); }
+    }
+    fs.renameSync(tmp, path.join(dir, fid + '.bin'));
+    fs.writeFileSync(path.join(dir, fid + '.json'), JSON.stringify({ id: fid, name, size, from: dev.id, fromName: dev.name, ts: Date.now() }));
+    log('👥 File: ' + dev.name + ' -> ' + state.devices[to].name + ' : ' + name);
+    const ag = agents.get(to); if (ag) ag.ws.sendJson({ t: 'file', from: dev.name, name });
+    return send(res, 200, { ok: true, msg: '✅ ' + state.devices[to].name + ' ko bhej di' });
+  }
+  if (req.method === 'GET' && p === '/api/peer-inbox') {
+    const dir = path.join(PEER, dev.id), out = [];
+    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.endsWith('.json')) { const j = readJson(path.join(dir, f)); if (j && fs.existsSync(path.join(dir, j.id + '.bin'))) out.push(j); }
+    out.sort((a, b) => b.ts - a.ts);
+    return send(res, 200, out);
+  }
+  if (req.method === 'POST' && (p === '/api/peer-get' || p === '/api/peer-del')) {
+    let b; try { b = JSON.parse((await readBody(req, 2048)).toString('utf8')); } catch (e) { return send(res, 400, { err: 'galat request' }); }
+    const fid = String(b.id || '').replace(/[^a-f0-9]/g, ''), dir = path.join(PEER, dev.id), meta = readJson(path.join(dir, fid + '.json'));
+    if (!fid || !meta) return send(res, 404, { err: 'File nahi mili' });
+    if (p === '/api/peer-del') { for (const x of ['.bin', '.json']) fs.rm(path.join(dir, fid + x), { force: true }, () => {}); return send(res, 200, { ok: true }); }
+    const t = crypto.randomBytes(24).toString('hex');
+    tickets.set(t, { file: path.join(dir, fid + '.bin'), name: meta.name, until: Date.now() + 30 * 60000 });
+    return send(res, 200, { ticket: t, name: meta.name });
+  }
   if (req.method === 'POST' && p === '/api/unpair') { delete state.devices[dev.id]; save(true); kickRemote(dev.id); log('✖ ' + dev.name + ' ne khud ko hataya'); return send(res, 200, { ok: true }); }
 
   // MeraPrint APK ka apna update (MeraCall se bilkul alag): BUILD-APK.bat ki banayi out\MeraPrint.apk
@@ -732,10 +866,11 @@ const server = http.createServer((req, res) => {
 });
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
-  if (new URL(req.url, 'http://x').pathname !== '/ws' || !key) return socket.destroy();
+  const wp = new URL(req.url, 'http://x').pathname;
+  if ((wp !== '/ws' && wp !== '/ws-agent') || !key) return socket.destroy();
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
-  remoteSession(new WS(socket), req);
+  if (wp === '/ws-agent') agentSession(new WS(socket)); else remoteSession(new WS(socket), req);
 });
 
 // ---------------- Admin panel (sirf isi PC par: 127.0.0.1) ----------------
@@ -761,6 +896,7 @@ async function admin(req, res) {
       defaults: state.defaults,
       devices: Object.entries(state.devices).map(([id, d]) => ({ id, name: d.name, user: d.user || '', perms: permsOf(id), created: d.created, lastSeen: d.lastSeen, remote: [...sessions].some(s => s.ok && s.dev.id === id) })),
       users: Object.entries(state.users).map(([u, x]) => ({ user: u, perms: Object.assign({}, state.defaults, x.perms), devices: Object.values(state.devices).filter(d => d.user === u).length,
+        bound: x.bound ? { name: x.bound.name, at: x.bound.at } : null, online: Object.keys(state.devices).some(k => state.devices[k].user === u && agents.has(k)),
         lastSeen: Math.max(0, ...Object.values(state.devices).filter(d => d.user === u).map(d => d.lastSeen || 0)) })),
       pending: [...pending.values()].map(x => ({ id: x.id, text: x.text, kind: x.kind, deviceName: x.deviceName, ts: x.ts })),
       jobs: [...jobs.values()].slice(-15).reverse().map(j => ({ kind: j.kind, name: j.name, device: j.deviceName, state: j.state, msg: j.msg, ts: j.ts })),
@@ -794,9 +930,16 @@ async function admin(req, res) {
       if (p === '/a/user-pass' && !state.users[u]) return send(res, 404, { err: 'user nahi' });
       const salt = crypto.randomBytes(16).toString('hex');
       state.users[u] = Object.assign(state.users[u] || { perms: Object.assign({}, state.defaults), created: Date.now() }, { salt, passHash: passHash(b.pass, salt) });
-      if (p === '/a/user-pass') for (const k in state.devices) if (state.devices[k].user === u) { kickRemote(k); delete state.devices[k]; }   // naya password = purane login band
+      if (p === '/a/user-pass') { delete state.users[u].bound; for (const k in state.devices) if (state.devices[k].user === u) { kickRemote(k); dropAgent(k); delete state.devices[k]; } }   // naya password = purane login band + system chhuda
       save(true); log((p === '/a/user-add' ? '👤 Naya login: ' : '🔁 Password badla: ') + u);
       return send(res, 200, { ok: true, user: u });
+    }
+    case '/a/user-unbind': {
+      const u = normUser(b.user); if (!state.users[u]) return send(res, 404, { err: 'user nahi' });
+      delete state.users[u].bound;
+      for (const k in state.devices) if (state.devices[k].user === u) { kickRemote(k); dropAgent(k); delete state.devices[k]; }
+      save(true); log('🔓 ' + u + ' — system chhuda (ab kisi naye system par login ho sakti hai)');
+      return send(res, 200, { ok: true });
     }
     case '/a/user-del': {
       const u = normUser(b.user); if (!state.users[u]) return send(res, 404, { err: 'user nahi' });
@@ -971,11 +1114,12 @@ if (require.main === module) {
   server.listen(cfg.port, '0.0.0.0', () => {
     console.log('');
     console.log('  ==============================================');
-    console.log('   MeraPrint Host chalu:  ' + cfg.hostName);
+    console.log('   MeraPrint Host chalu:  ' + cfg.hostName + '        © 2027 Pankaj Kumar Jaiswal');
     console.log('   Host ID :  ' + state.hostId);
     console.log('   PIN     :  ' + state.pin + '   (naya device jodne ke liye)');
     for (const l of lanUrls()) console.log('   LAN     :  ' + l);
     console.log('   Admin   :  http://localhost:' + cfg.adminPort + '   (ijazat yahan set karein)');
+    console.log('   Madad   :  Pankaj Kumar Jaiswal  +91 87708 82942  (WhatsApp / Call)');
     if (GO_LINK) console.log('   Pakka link (kabhi nahi badlega): ' + GO_LINK + state.hostId);
     console.log('   Version :  ' + APP_VER + (OWNER ? '  (maalik ka Host)' : '  (apne aap update)'));
     console.log('  ==============================================');

@@ -1,3 +1,4 @@
+// © 2027 Pankaj Kumar Jaiswal. All rights reserved.
 // MeraPrint Host Helper — screen capture, mouse/keyboard, "Allow?" popup, "Remote chal raha hai" patti.
 // Windows ka apna C# compiler (csc.exe, .NET Framework 4) isse banata hai — kuch install nahi karna.
 // host.js ise chalata hai. Baat-cheet:
@@ -13,6 +14,11 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 using System.Runtime.InteropServices;
+
+[assembly: System.Reflection.AssemblyTitle("MeraPrint Host Helper")]
+[assembly: System.Reflection.AssemblyCompany("Pankaj Kumar Jaiswal")]
+[assembly: System.Reflection.AssemblyProduct("MeraPrint")]
+[assembly: System.Reflection.AssemblyCopyright("Copyright \u00A9 2027 Pankaj Kumar Jaiswal. All rights reserved.")]
 
 static class Helper
 {
@@ -210,7 +216,7 @@ static class Helper
         {
             bool ok = false;
             Form f = new Form();
-            f.Text = "MeraPrint - Ijazat";
+            f.Text = "MeraPrint - Ijazat   (\u00A9 2027 Pankaj Kumar Jaiswal)";
             f.TopMost = true; f.ShowInTaskbar = true;
             f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.MinimizeBox = false;
             f.StartPosition = FormStartPosition.CenterScreen;

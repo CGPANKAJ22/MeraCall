@@ -1,48 +1,48 @@
 {
  "app": "MeraPrint Host",
- "version": 2,
- "date": "2026-11-25T16:53:42.475Z",
- "note": "123456",
+ "version": 3,
+ "date": "2026-11-29T12:41:36.711Z",
+ "note": "pojkj",
  "files": [
   {
    "path": "host/host.js",
-   "sha256": "ea726a5df86067cc4f790e6ffb212089854e803f1e7773272fe61e132cfee288",
-   "size": 60863
+   "sha256": "d2ebbe0a987c0eeff343672e6f92596bd0232f532f8db704ad46f2304cea9632",
+   "size": 71694
   },
   {
    "path": "host/helper.cs",
-   "sha256": "1d61d75753f299b8cb5532e3ba9cc96143ba5178738befc3f58010bd78cf5892",
-   "size": 13681
+   "sha256": "d08501a84bd5a37d82521b2672fd1a9269a87f9fe6fa2cc9797191bd4382ddd0",
+   "size": 14087
   },
   {
    "path": "host/scan.ps1",
-   "sha256": "aeccc6de801a4919f216333a98b32cffcec0abfdaeb2a8508cff6f539fc04952",
-   "size": 1859
+   "sha256": "50a25419de9e068908a4badf44016cff995f28cfda2e4caa6385126ff4e1f05d",
+   "size": 1912
   },
   {
    "path": "host/office2pdf.ps1",
-   "sha256": "a64d9a1be350aaadf1aca9097a79529efe0983d7760ab686cebc839d8c8c8aaf",
-   "size": 1328
+   "sha256": "70b73c9c9fda86e979878b489146021cdb6fb4108a0506ea180c9ca15160723e",
+   "size": 1381
   },
   {
    "path": "host/admin.html",
-   "sha256": "a1967b8e2ff5bbdce4bdfa4492a92e16edb51f1dbed51c73f06338e32aa7ece6",
-   "size": 13250
+   "sha256": "5046d5a3661feb9a5a1851c8708f9a53907a15aaedc5b8c516a177864b9d704e",
+   "size": 14940
   },
   {
    "path": "web/index.html",
-   "sha256": "8ebb23e3ab02f4ce22316cca9efb612f1ba143369a724660b2f877a6d1f8adf8",
-   "size": 50976
+   "sha256": "745e61af229c2b71d938466e83e9966b7da403830f5390a00ae3e28ebfe832c1",
+   "size": 61634
   },
   {
    "path": "web/go.html",
-   "sha256": "8e28316c90be2f70aa9b47763efde63b064762d98aa8004e794457875ad58e10",
-   "size": 4314
+   "sha256": "9186c00443df074b499b1d5787752e376deeaf1f4abb1b662c89a33b656d2b53",
+   "size": 5028
   },
   {
    "path": "client-pc/MeraPrintClient.cs",
-   "sha256": "b119da31c891e464d3d1ac6a3a50235cd5ce5d829815c5136880c877ace50272",
-   "size": 74759
+   "sha256": "830218d4304d2c2410ef719edee86b7e1137664d9ae11767f041fc953b520a7e",
+   "size": 99907
   },
   {
    "path": "client-pc/setup-header.bat",
@@ -51,23 +51,23 @@
   },
   {
    "path": "client-pc/MeraPrint-Client-Setup.bat",
-   "sha256": "1fbccaa417cb6af5c3d867e1ea9891f6df8e4aeb41e2e9c1a71ef28ad58cb1b0",
-   "size": 77937
+   "sha256": "91e857c100bf13e569e5435d3664177d2693257cbde0563c1a707a755212f50b",
+   "size": 103451
   },
   {
    "path": "out/MeraPrint.apk",
-   "sha256": "2ecf3deff8e2f96b4bae839b5d310011d78199d34ee83ef2c07aa866f86231ad",
-   "size": 45666
+   "sha256": "c8bc3b3da275e83f1bc1b47f6d0bef3c2dda18f6813ace32d0c84c9d025806cf",
+   "size": 49762
   },
   {
    "path": "out/MeraPrint.json",
-   "sha256": "7ba76df97def2f97415ee9b222449bad9b7ac1df01b9e6e19a888e4fa603bdcb",
-   "size": 112
+   "sha256": "8e14d9f6f4ecdbd53ac594ff0e8b2ba3ffb56bf283799ce1fd5004613b5b0884",
+   "size": 111
   },
   {
    "path": "README.md",
-   "sha256": "1ec7700c7be4d49e5f49bb4973ef662e3f0cd18e95f548836e7974fa96f18fbd",
-   "size": 16119
+   "sha256": "a56ae5f566f5218ebd0af8549c9ed3995d906726cfb228ab33444e5c0d312660",
+   "size": 17854
   },
   {
    "path": "ADD-TO-STARTUP.bat",

@@ -1,4 +1,5 @@
-﻿# MeraPrint: Word / Excel / PowerPoint file ko PDF banata hai (MS Office se), taaki print ke saare options chalein.
+﻿# © 2027 Pankaj Kumar Jaiswal. All rights reserved.
+# MeraPrint: Word / Excel / PowerPoint file ko PDF banata hai (MS Office se), taaki print ke saare options chalein.
 # host.js chalata hai: env MP_IN, MP_OUT, MP_KIND (word|excel|ppt)
 $ErrorActionPreference = 'Stop'
 $in = $env:MP_IN; $out = $env:MP_OUT; $kind = $env:MP_KIND

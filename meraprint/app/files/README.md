@@ -1,5 +1,5 @@
 # 🖨️ MeraPrint — Printer + Scanner + Remote Desktop + File transfer (kahin se bhi)
-**Built by Pankaj Jaiswal** — MeraCall wale tools aur Cloudflare raaste par bana.
+**© 2027 Pankaj Kumar Jaiswal. All rights reserved.** — MeraCall wale tools aur Cloudflare raaste par bana.
 
 Ek PC **Host** banta hai, jisse printer/scanner jude hain. Phone (APK) ya doosra PC (browser) **Client** banta hai.
 
@@ -19,6 +19,19 @@ Admin panel → **Login ID / Password** → ID + password daal kar **Login banao
 - Kisi bhi PC / phone / link (LAN, internet, pakka link) se login karo — **wahi ijazat**, naya device nahi banta.
 - Password badlo → us ID ke sab purane login band. 5 galat password → 10 minute band.
 - PIN wala tarika bhi chalta hai (Login ID na ho to).
+
+## 🔒 Ek Login ID = sirf ek system
+- Jis PC / phone se ID pehli baar login hoti hai, ID **usi system par lock**. Doosre system se login → "Ye Login ID pehle se doosre system par judi hai".
+- Admin panel → us ID ke aage **🔓 Device chhudao** → agli baar jis system se login, usi par lock. (Password badalne par bhi chhuut jati hai.)
+- **Har PC / phone ke liye alag Login ID banaiye.**
+- Ek PC par PC client + browser dono: PC client icon → **Browser me kholo** (usi system ke naam par, dobara login nahi).
+
+## 👥 Jude devices aapas me (file + remote)
+- **File:** Files tab / PC client Files window → **Kisi device ko bhejo** → device chuno → file. Lene wale ko **📥 Aayi files** me (PC client par notification bhi). 7 din baad apne aap mit jati hai.
+- **Remote:** Remote tab me Host PC ke saath **online PC** (jin par MeraPrint Client chalu hai) dikhte hain → ▶️ → us PC par **"X aapka PC chalana chahta hai — Allow?"** → Allow → chalao. Upar laal patti + "Band karo".
+- PC client icon: *"Doosre jude device is PC ko chala sakein"* (ON/OFF), *"Hamesha allow wali list saaf karo"*.
+- Phone se PC chala sakte hain; phone ko door se chalana Android me sambhav nahi.
+- Host admin me ijazat: **👥 Aapas me file**, **👥 Aapas me remote** (✅ / ❓ / ⛔) har ID ke liye. Sab Host ke raaste — LAN aur internet dono par.
 
 ## 🔒 Suraksha — kya kahan rehta hai
 | Cheez | Kahan | Doosre Host / user ke paas? |
@@ -204,6 +217,10 @@ client-pc\            PC client: MeraPrint-Client-Setup.bat (har software me Hos
 android\              APK ka code
 ```
 
+## 📞 Madad
+Host ya Client me koi dikkat: **Pankaj Kumar Jaiswal — +91 87708 82942**  
+💬 WhatsApp: https://wa.me/918770882942?text=MeraPrint%20me%20madad%20chahiye  ·  📞 Call: tel:+918770882942
+
 ## Dikkat aaye to
 | Dikkat | Kya karein |
 |---|---|
@@ -213,3 +230,6 @@ android\              APK ka code
 | Remote me kaala screen | Host PC lock hai — unlock karo |
 | "Remote / popup helper: band" | Admin log dekho — .NET Framework 4 (Windows me pehle se) chahiye |
 | Phone se jodne par timeout | Firewall me Node.js ko Private network par Allow |
+
+---
+© 2027 Pankaj Kumar Jaiswal. All rights reserved. Sarvadhikar surakshit. Bina likhit anumati ke copy, bechna ya badal kar baantna mana hai.
