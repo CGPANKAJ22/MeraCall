@@ -1,10 +1,10 @@
 {
     "app":  "Pankaj Choice Center Browser",
-    "version":  8,
-    "date":  "2026-12-15T02:33:01",
+    "version":  9,
+    "date":  "2026-12-15T02:40:11",
     "file":  "Pankaj-Choice-Center.exe",
-    "build":  12,
-    "sha256":  "9431653536f87142de017d445fbb40ebae5d681d6c7d04b828869d8467329d01",
-    "size":  1286144,
-    "note":  "\"What\u0027s new\" me dikhega. Isliye note bhi English me likhiye, jaise: English interface | History (Ctrl+H)."
+    "build":  14,
+    "sha256":  "f170274fbe421199067af1191f98cef80b2082285407d5584923d3802ca42411",
+    "size":  1296384,
+    "note":  "Settings | Check Update | About | English interface | History.  any issue call \u0026 whatsaap us"
 }
