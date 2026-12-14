@@ -1,10 +1,10 @@
 {
     "app":  "Pankaj Choice Center Browser",
-    "version":  12,
-    "date":  "2026-12-15T03:06:43",
+    "version":  13,
+    "date":  "2026-12-15T03:16:25",
     "file":  "Pankaj-Choice-Center.exe",
     "build":  17,
     "sha256":  "9ac30f44aa3aef64ad3187c7a6e49ee47cfc085e5dde30a0fe3a3002dc7a19dc",
     "size":  1298432,
-    "note":  "Fix: browser not opening | Scroll fix | Update check every 10 minutes"
+    "note":  "n"
 }
