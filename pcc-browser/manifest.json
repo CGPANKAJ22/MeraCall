@@ -1,9 +1,10 @@
 {
     "app":  "Pankaj Choice Center Browser",
-    "version":  3,
-    "date":  "2026-12-15T01:43:51",
+    "version":  4,
+    "date":  "2026-12-15T02:03:20",
     "file":  "Pankaj-Choice-Center.exe",
-    "sha256":  "b498faafa57ca0b1a849b4906cff6cb87af7773097901156f195c99cf784af1e",
-    "size":  1229312,
-    "note":  "fix footer"
+    "build":  6,
+    "sha256":  "dda72903a4133e1b867c678b97d5e3daeee6d555fce0bb716b3dfb34203bc408",
+    "size":  1251328,
+    "note":  "put"
 }
