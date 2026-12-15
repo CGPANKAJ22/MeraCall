@@ -1,10 +1,10 @@
 {
     "app":  "Pankaj Choice Center Browser",
-    "version":  15,
-    "date":  "2026-12-15T09:26:42",
+    "version":  16,
+    "date":  "2026-12-15T09:33:57",
     "file":  "Pankaj-Choice-Center.exe",
     "build":  20,
     "sha256":  "1853edf3c9c1f2faa87fbbde6ceb708d343567f7d51d78167d2e6915a0255541",
     "size":  1304576,
-    "note":  "Updates work on any network | Save passwords | Faster loading"
+    "note":  "test 25"
 }
